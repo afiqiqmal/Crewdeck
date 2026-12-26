@@ -61,7 +61,7 @@ copy(join('shared', 'remoteLink.ts')) // scripts/deskHost.mjs imports it (Node r
 // Without a package.json of its own, Node.js takes the nearest one above the bundle's folder: one with "type": "commonjs"
 // there makes remoteLink.ts CommonJS, and the chat host stops ("does not provide an export named ...").
 writeFileSync(join(stage, 'package.json'), '{ "type": "module" }\n')
-for (const f of ['crewdeck.ico', 'crewdeck.icns']) copy(join('public', f)) // the shortcuts' icons
+for (const f of ['crewdeck.ico', 'crewdeck.icns', 'favicon.svg']) copy(join('public', f)) // the shortcuts' icons (Linux: the SVG)
 for (const f of ['LICENSE', 'README.md', 'CHANGELOG.md']) copy(f)
 // No update file: a bundle does not update with Git (ADR 0041).
 for (const f of ['install', 'start', 'uninstall']) copy(`${f}.${win ? 'cmd' : 'command'}`)
