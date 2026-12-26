@@ -120,6 +120,7 @@ kept the hook-driven board: [ADR 0015](decisions/0015-new-chat-drives-headless-c
 | 2026-12-25 | committed | **Usage warning**, **sounds** (own notes or the theme's files), and one notification per event: the owner had switched Windows' off because Windows, the browser and Crewdeck all told the same thing. |
 | 2026-12-26 | committed | **Smaller database** ([ADR 0040](decisions/0040-raw-hook-data-in-its-own-table.md)): the hook data of events has its own table and is kept 3 days; the session panel no longer loads it. **Backup** of the database, when and where you choose (Settings → Data). Two packages of the build tools pinned to repaired versions. |
 | 2026-12-26 | committed | **Checks on macOS and Linux too.** Running them there found a real bug: folders named in a prompt were recognised only as Windows paths, so on macOS and Linux files a script wrote into such a folder never showed (`promptFolders` now takes `/…` paths there). The update test's stand-in needed its executable file committed as such. |
+| 2026-12-26 | committed | **macOS: Crewdeck no longer fails to start after a crash.** When the server or chat host stopped, the launcher left its window open; the next start's window was handed to it, its browser process exited at once, and the launcher read that as "Window closed" and stopped. The launcher now closes its window when it stops, and closes one left over before opening (macOS, Linux). Closing the window still always stops Crewdeck, however soon after it opened. |
 
 ## Verified, and not yet verified
 
