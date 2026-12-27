@@ -1,6 +1,6 @@
 # 0032. One setup script for Windows and macOS; no installer program
 
-- **Status:** Accepted; the macOS part is not yet run on a real Mac
+- **Status:** Accepted; run on Macs with Apple silicon by contributors since 2026-12-26, parts still unconfirmed ([history](../history.md#verified-and-not-yet-verified))
 - **Date:** 2026-12-24
 - **Sources:** owner's request, conversation of 2026-12-24; `scripts/setup.mjs`, `scripts/paths.mjs`, `server/utils/mac.ts`
 

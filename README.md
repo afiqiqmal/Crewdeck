@@ -1,7 +1,7 @@
 # Crewdeck
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Platform: Windows, macOS (untested)](https://img.shields.io/badge/platform-Windows_%7C_macOS_%28untested%29-0078D4)](#requirements)
+[![Platform: Windows, macOS](https://img.shields.io/badge/platform-Windows_%7C_macOS-0078D4)](#requirements)
 [![Node.js 24](https://img.shields.io/badge/Node.js-24-5FA04E?logo=nodedotjs&logoColor=white)](#requirements)
 [![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-Support_me-72a4f2?logo=kofi&logoColor=white)](https://ko-fi.com/G2X12D1B8W)
 
@@ -87,7 +87,7 @@ New chats started from the dashboard
 
 | Need | Notes |
 |---|---|
-| Windows 10 or 11, or macOS | Made and used on Windows. **macOS is new and has not been run on a real Mac yet**: see [On a Mac](#on-a-mac). |
+| Windows 10 or 11, or macOS | Made and used on Windows. macOS is newer: contributors run it on Macs with Apple silicon, and a few parts are still unconfirmed: see [On a Mac](#on-a-mac). |
 | Node.js 24.15+, 26+ or 22.22.3+ | The setup checks this and offers to install it. Odd versions (23, 25) do not work. |
 | Claude Code | The `claude` command, signed in. The setup offers to install it. Any host works: the terminal, an IDE extension (VS Code, Antigravity, …) or the Claude Desktop Code tab. |
 | Git | To get and update the code, for the code panel's git view and for New chat's "Own git worktree". |
@@ -124,7 +124,9 @@ for Crewdeck's answer, about 75 ms per tool call.
 
 ### On a Mac
 
-The macOS part was written without a Mac: its steps were tested on Linux with stand-ins for the macOS programs. If
+Contributors have run Crewdeck on Macs with Apple silicon: starting and stopping it, its window in Chrome, and live
+sessions on the board. The tests and the build also run on macOS for every pull request. Nobody has confirmed these yet:
+notifications, the folder dialog, "resume in a terminal", `Crewdeck.app` and Macs with an Intel processor. If
 something does not work, please open an issue with what you saw (the log is `~/Library/Logs/Crewdeck.log`).
 
 - The install makes a small `Crewdeck.app` in `~/Applications`. Run `install.command` again after moving the folder.

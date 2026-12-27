@@ -1,5 +1,5 @@
 // The macOS programs Crewdeck uses: `open` (links, files, apps) and `osascript` (notifications, dialogs, Terminal).
-// Never through a shell: every value is one argument of its own. Not yet run on a real Mac (docs/how-to/install-and-run.md).
+// Never through a shell: every value is one argument of its own. Not yet confirmed on a real Mac (docs/explanation/history.md).
 import { execFile } from 'node:child_process'
 
 export const isMac = process.platform === 'darwin'

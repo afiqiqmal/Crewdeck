@@ -48,7 +48,7 @@ signals, real progress only, attention queue first, cards neutral): see
 
 | Topic | Decision |
 |---|---|
-| OS | Windows; macOS since 2026-12-24, written without a Mac and not yet run on one (ADR 0032) |
+| OS | Windows; macOS since 2026-12-24, written without a Mac; run on Apple silicon by contributors since 2026-12-26, parts still unconfirmed (ADR 0032) |
 | Delivery | One Nuxt 4 app (Nitro backend inside) running on the Windows host, browser UI (Docker dropped: the app starts `claude` itself) |
 | Users | One user on their own device, nothing to type. The hook has a token, the dashboard a key: the launcher signs its window in (ADR 0034). |
 | Main use | One view across Claude Code sessions in many Antigravity workspaces |

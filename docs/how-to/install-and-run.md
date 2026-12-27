@@ -1,7 +1,7 @@
 # How to install and run Crewdeck for real
 
 Use this to watch your own Claude Code sessions and start New Chats from the dashboard. For Windows and
-macOS (macOS: [written without a Mac](../explanation/decisions/0032-one-setup-script-windows-and-macos.md), not yet run on one).
+macOS (macOS: run by contributors on Apple silicon; [what is not yet confirmed](../explanation/history.md#verified-and-not-yet-verified)).
 The files end in `.cmd` on Windows and `.command` on macOS; the steps name the Windows ones. The server runs on that machine directly (no Docker).
 
 1. Stop anything else on port 4317 (the hook reports there). If the older Docker version still runs:
