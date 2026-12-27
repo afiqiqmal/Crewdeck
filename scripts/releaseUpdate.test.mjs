@@ -310,14 +310,30 @@ await test('with a key: an unsigned release, or one signed with another key, is 
   assert.equal(existsSync(join(copy, '.output-next')), false)
 })
 
-await test('the signing script: its .sig checks out with the public key it prints', () => {
-  const file = join(work, 'x.bin')
-  writeFileSync(file, 'release bytes')
-  const r = spawnSync(process.execPath, [join(repo, 'scripts', 'sign-release.mjs'), file], { env: { ...process.env, CREWDECK_RELEASE_KEY: ours.privateKey.export({ type: 'pkcs8', format: 'pem' }) }, encoding: 'utf8' })
-  assert.equal(r.status, 0, r.stderr)
-  assert.match(r.stdout, new RegExp(`Public key: ${pub.replace(/[+/]/g, '\\$&')}`))
-  assert.equal(signedByUs(readFileSync(file), readFileSync(`${file}.sig`, 'utf8'), [pub]), true)
-  assert.equal(signedByUs(Buffer.from('other bytes'), readFileSync(`${file}.sig`, 'utf8'), [pub]), false)
+await test('signing: only a finished draft, every archive from the workflow', async () => {
+  const { draftProblems, SYSTEMS, archiveName } = await import('./release.mjs')
+  const asset = (name, login = 'github-actions[bot]') => ({ name, uploader: { login } })
+  const all = SYSTEMS.flatMap(([os, arch]) => [asset(archiveName('1.2.3', os, arch)), asset(`${archiveName('1.2.3', os, arch)}.sha256`)])
+  assert.deepEqual(draftProblems({ draft: true, assets: all }, '1.2.3'), [])
+  assert.match(draftProblems({ draft: false, assets: all }, '1.2.3').join(), /already published/)
+  assert.match(draftProblems(undefined, '1.2.3').join(), /no such release/)
+  assert.match(draftProblems({ draft: true, assets: all.slice(2) }, '1.2.3').join(), /missing/)
+  assert.match(draftProblems({ draft: true, assets: [...all.slice(1), asset(all[0].name, 'mallory')] }, '1.2.3').join(), /uploaded by mallory/)
+})
+
+await test('the signing script refuses before asking GitHub: another version, no key, a key Crewdeck does not know', () => {
+  const sign = (a, keys) => spawnSync(process.execPath, [join(repo, 'scripts', 'sign-release.mjs'), ...a], { env: { ...process.env, CREWDECK_RELEASE_KEYS: keys, PATH: '' }, encoding: 'utf8' })
+  const v = `v${JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8')).version}`
+  const keyFile = join(work, 'key.pem')
+  writeFileSync(keyFile, ours.privateKey.export({ type: 'pkcs8', format: 'pem' }))
+  let r = sign(['v99.0.0', `--key=${keyFile}`], pub)
+  assert.notEqual(r.status, 0); assert.match(r.stderr, /package\.json here is/)
+  r = sign([v], pub)
+  assert.notEqual(r.status, 0); assert.match(r.stderr, /--key=<file>/)
+  r = sign([v, '--no-key'], pub)
+  assert.notEqual(r.status, 0); assert.match(r.stderr, /refuse an unsigned release/)
+  r = sign([v, `--key=${keyFile}`], 'AAAA')
+  assert.notEqual(r.status, 0); assert.match(r.stderr, /not one of the keys/)
 })
 
 server.close()

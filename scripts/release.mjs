@@ -7,8 +7,8 @@ import { createPublicKey, verify } from 'node:crypto'
 import { closeSync, existsSync, fsyncSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-// Public keys (Ed25519, base64 of the SPKI DER) whose signature a release archive must carry: `<archive>.sig`, made in
-// the release workflow by scripts/sign-release.mjs with the private key in the repository's CREWDECK_RELEASE_KEY secret.
+// Public keys (Ed25519, base64 of the SPKI DER) whose signature a release archive must carry: `<archive>.sig`, made by
+// scripts/sign-release.mjs on the owner's own computer (ADR 0042); the private key is never on GitHub.
 // More than one: a new key is added in a release signed with the old one, which can then go. Empty: no signature is
 // asked for, the SHA-256 alone is checked, and nothing is installed by itself (server/utils/update.ts).
 const RELEASE_KEYS = []
@@ -44,6 +44,24 @@ export const tarExe = () => process.platform === 'win32' ? `${process.env.System
 
 /** The archive scripts/bundle.mjs makes for one system. */
 export const archiveName = (version, os, arch) => `crewdeck-${version}-${os}-${arch}.${os === 'win' ? 'zip' : 'tar.gz'}`
+
+// The systems .github/workflows/release.yml builds for: a release is published only when each has its archive.
+export const SYSTEMS = [['win', 'x64'], ['darwin', 'arm64'], ['darwin', 'x64'], ['linux', 'x64']]
+
+/** Why a release (GitHub's API shape) may not be signed and published yet; empty when it may. It must still be a draft,
+ *  with each system's archive and .sha256, every one uploaded by the release workflow (not by a person). */
+export function draftProblems(release, version) {
+  if (!release) return ['no such release: has the release workflow run?']
+  if (!release.draft) return ['it is already published']
+  const assets = new Map((release.assets ?? []).map(a => [a.name, a]))
+  const problems = []
+  for (const [os, arch] of SYSTEMS) for (const n of [archiveName(version, os, arch), `${archiveName(version, os, arch)}.sha256`]) {
+    const a = assets.get(n)
+    if (!a) problems.push(`${n} is missing: wait for the workflow to finish`)
+    else if (a.uploader?.login !== 'github-actions[bot]') problems.push(`${n} was uploaded by ${a.uploader?.login ?? 'someone unknown'}, not by the release workflow`)
+  }
+  return problems
+}
 
 const headers = { 'accept': 'application/vnd.github+json', 'user-agent': 'crewdeck-updater', 'x-github-api-version': '2022-11-28' }
 export async function getJson(url) {

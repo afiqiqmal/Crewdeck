@@ -101,7 +101,7 @@ makes `dist/crewdeck-<version>-<os>-<arch>/` and an archive beside it (`.zip` on
 | `--node=<x.y.z>` | Node.js version to include. Default: the one running the script. |
 | `--out=<dir>` | Where to write. Default `dist/` (ignored by Git). |
 | `--no-archive` | The folder only. |
-| (signing) | Not done here: the release workflow runs [scripts/sign-release.mjs](../../scripts/sign-release.mjs) with the `CREWDECK_RELEASE_KEY` secret, which writes `<archive>.sig` and refuses a key that is not in `scripts/release.mjs` once that has keys. |
+| (signing) | Not done here, nor in the release workflow: the owner runs [scripts/sign-release.mjs](../../scripts/sign-release.mjs) `v<x.y.z> --key=<file>` on their own computer. It checks that the tag on GitHub is the commit checked out, that the draft has every system's archive and `.sha256`, each uploaded by the workflow, and that each matches its checksum; shows them and asks; then writes and uploads `<archive>.sig` and publishes the release. It refuses a key that is not in `scripts/release.mjs` once that has keys; `--no-key` publishes unsigned only while it has none. |
 | `--repo=<owner/name>` | The GitHub repository its updates come from, written into `crewdeck-bundle.json`. Default: from the `origin` remote. |
 
 | In the bundle | From |
