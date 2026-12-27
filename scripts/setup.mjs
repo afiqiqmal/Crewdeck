@@ -18,7 +18,7 @@ import { delimiter, dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { localBase } from './paths.mjs'
-import { API, archiveName, getJson, REPO, trustedDownload, VERSION } from './release.mjs'
+import { API, archiveName, getJson, nodePaths, REPO, restoreRelease, swapJournal, trustedDownload, UPDATE_OLD, VERSION } from './release.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const [action, ...rest] = process.argv.slice(2)
@@ -240,7 +240,8 @@ async function update() {
 
 // ---- a release bundle's update -----------------------------------------------------------------------------------------
 // Everything is downloaded, checked and unpacked first; until then nothing changes. Then each file of the new version
-// takes the old one's place (the old one goes to .update-old, and comes back when a later step fails). The build goes in
+// takes the old one's place (the old one goes to .update-old, and comes back when a later step fails, or at the launcher's
+// next start when the swap was cut short: release.mjs swapJournal). The build goes in
 // as .output-next: the launcher swaps it in when the server restarts. A running Node.js can't be overwritten on Windows,
 // but it can be renamed: the old one stays as node.old until the launcher's next start.
 async function updateRelease(version) {
@@ -249,7 +250,7 @@ async function updateRelease(version) {
   if (!bundle.repo || !REPO.test(bundle.repo)) stop('This copy does not say where its new versions are published, so it cannot update itself.')
   const name = archiveName(version, bundle.os, bundle.arch)
   const next = join(root, '.update-next')
-  const old = join(root, '.update-old')
+  const old = join(root, UPDATE_OLD)
   rmSync(next, { recursive: true, force: true })
   mkdirSync(next, { recursive: true })
 
@@ -279,46 +280,54 @@ async function updateRelease(version) {
   step('Putting the new version in place')
   rmSync(old, { recursive: true, force: true })
   mkdirSync(old, { recursive: true })
-  const done = [] // [what, undo], in order
-  const nodeFile = join('runtime', win ? 'node.exe' : join('bin', 'node'))
-  const nodeOld = nodeFile.replace(/node(\.exe)?$/, 'node.old$1')
+  const journal = swapJournal(root, win)
+  const node = nodePaths(win)
   const now = new Date()
   try {
     for (const e of readdirSync(src)) {
       if (e === '.output' || e === 'runtime') continue
       // A file that did not change stays: start.cmd may be the batch file running the launcher right now.
       if (!statIsDir(join(src, e)) && sameFile(join(src, e), join(root, e))) continue
-      if (existsSync(join(root, e))) { renameSync(join(root, e), join(old, e)); done.push(() => { rmSync(join(root, e), { recursive: true, force: true }); renameSync(join(old, e), join(root, e)) }) }
-      else done.push(() => rmSync(join(root, e), { recursive: true, force: true }))
+      if (existsSync(join(root, e))) { journal.note({ t: 'move', e }); renameSync(join(root, e), join(old, e)) }
+      else journal.note({ t: 'add', e })
       renameSync(join(src, e), join(root, e))
       // The server compares the launcher's files with its start time (restart.ts): only a changed one asks for a reopen.
       touchChanged(join(root, e), join(old, e), now)
     }
-    if (!sameFile(join(src, nodeFile), join(root, nodeFile))) {
-      rmSync(join(root, nodeOld), { force: true })
-      renameSync(join(root, nodeFile), join(root, nodeOld))
-      done.push(() => { rmSync(join(root, nodeFile), { force: true }); renameSync(join(root, nodeOld), join(root, nodeFile)) })
-      cpSync(join(src, nodeFile), join(root, nodeFile))
-      if (!win) chmodSync(join(root, nodeFile), 0o755)
+    if (!sameFile(join(src, node.file), join(root, node.file))) {
+      // Copied beside it first, then two renames: a cut between them leaves node.old, which the start puts back.
+      rmSync(join(root, node.old), { force: true })
+      cpSync(join(src, node.file), join(root, node.next))
+      if (!win) chmodSync(join(root, node.next), 0o755)
+      journal.note({ t: 'node' })
+      renameSync(join(root, node.file), join(root, node.old))
+      renameSync(join(root, node.next), join(root, node.file))
       cpSync(join(src, 'runtime', 'LICENSE'), join(root, 'runtime', 'LICENSE'))
-      touch(join(root, nodeFile), now)
+      touch(join(root, node.file), now)
     }
+    journal.note({ t: 'output' })
     rmSync(join(root, '.output-next'), { recursive: true, force: true })
     renameSync(join(src, '.output'), join(root, '.output-next'))
-    done.push(() => rmSync(join(root, '.output-next'), { recursive: true, force: true }))
 
     step('Claude Code hook')
     // The new hook installer, in a new process; with --from it skips the questions and the shortcuts.
+    journal.note({ t: 'hook' })
     const hook = spawnSync(process.execPath, [join(root, 'scripts', 'setup.mjs'), 'install', '--from=release'], { cwd: root, stdio: 'inherit' })
     if (hook.status !== 0) throw new Error('the hook was not installed (see above)')
+    if (process.env.CREWDECK_TEST_CUT_UPDATE) process.exit(9) // releaseUpdate.test.mjs: a crash just before the end
+    journal.complete()
   } catch (err) {
     step('Putting the old version back')
-    for (const undo of done.reverse()) try { undo() } catch (e) { console.error(`  ${e.message}`) }
+    const { errors } = restoreRelease(root)
+    for (const e of errors) console.error(`  ${e}`)
+    // Left only when something could not be put back: the launcher's next start tries again from the journal.
+    if (!errors.length) rmSync(old, { recursive: true, force: true })
     rmSync(next, { recursive: true, force: true })
     stop(`The update did not work (${err.message}), so the version you had is back.`)
   }
   rmSync(next, { recursive: true, force: true })
-  rmSync(old, { recursive: true, force: true, maxRetries: 3 })
+  // Marked complete: if a file in it is still in use, the launcher's next start removes it.
+  try { rmSync(old, { recursive: true, force: true, maxRetries: 3 }) } catch {}
   console.log(`\nCrewdeck ${version} is in place. The server restarts with it now.`)
 }
 function statIsDir(p) { try { return readdirSync(p) && true } catch { return false } }

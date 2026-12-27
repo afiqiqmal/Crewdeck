@@ -70,10 +70,10 @@ const env = { ...process.env, HOME: work, USERPROFILE: work }
 
 const copy = join(work, 'copy')
 const read = f => readFileSync(join(copy, f), 'utf8')
-const update = v => new Promise(resolve => {
+const update = (v, extraEnv = {}) => new Promise(resolve => {
   // Asynchronous: the stand-in server answers in this same process.
   import('node:child_process').then(({ spawn }) => {
-    const p = spawn(process.execPath, ['scripts/setup.mjs', 'update', `--release=${v}`], { cwd: copy, env })
+    const p = spawn(process.execPath, ['scripts/setup.mjs', 'update', `--release=${v}`], { cwd: copy, env: { ...env, ...extraEnv } })
     let out = ''
     p.stdout.on('data', d => out += d)
     p.stderr.on('data', d => out += d)
@@ -86,7 +86,7 @@ let failed = 0
 async function test(name, fn) {
   try { await fn(); console.log(`ok   ${name}`) } catch (err) { failed++; console.log(`FAIL ${name}\n     ${String(err.message).split('\n').join('\n     ')}`) }
 }
-const { newer, newerReleases, trustedDownload } = await import('./release.mjs')
+const { newer, newerReleases, recoverCutUpdate, trustedDownload } = await import('./release.mjs')
 
 await test('versions: x.y.z compared part by part; anything else is never newer', () => {
   assert.equal(newer('1.10.0', '1.9.9'), true)
@@ -137,6 +137,31 @@ await test('a step that fails after the swap: the old version is back', async ()
   assert.equal(read('hooks/install.mjs').includes('writeFileSync'), true)
   assert.equal(read(nodeFile), 'node-a')
   assert.equal(existsSync(join(copy, '.output-next')), false)
+})
+
+await test('an update cut short (crash before the end): the next start puts the old version back', async () => {
+  fresh()
+  const r = await update('1.1.0', { CREWDECK_TEST_CUT_UPDATE: '1' })
+  assert.equal(r.status, 9, r.out)
+  assert.equal(JSON.parse(read('crewdeck-bundle.json')).version, '1.1.0', 'the swap had happened')
+  assert.equal(existsSync(join(copy, '.update-old', 'complete')), false)
+  const cut = recoverCutUpdate(copy)
+  assert.deepEqual(cut.errors, [])
+  assert.equal(cut.hook, true)
+  assert.equal(JSON.parse(read('crewdeck-bundle.json')).version, '1.0.0')
+  assert.equal(read('scripts/desk.mjs'), '// desk 1.0.0\n')
+  assert.equal(read(nodeFile), 'node-a')
+  assert.equal(existsSync(join(copy, '.output-next')), false)
+  assert.equal(existsSync(join(copy, '.update-old')), false)
+  assert.equal(read('hook-ran'), '1.0.0', 'the old version\'s hook installed again')
+  assert.equal(recoverCutUpdate(copy), null, 'nothing left to undo')
+})
+
+await test('a finished update is never undone by the next start', async () => {
+  fresh()
+  assert.equal((await update('1.1.0')).status, 0)
+  assert.equal(recoverCutUpdate(copy), null)
+  assert.equal(JSON.parse(read('crewdeck-bundle.json')).version, '1.1.0')
 })
 
 await test('a version that is not x.y.z, or not released: refused, nothing changed', async () => {

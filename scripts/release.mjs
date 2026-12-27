@@ -3,6 +3,10 @@
 // packages: it runs in the bundle beside the build.
 // CREWDECK_RELEASES_API replaces https://api.github.com (only scripts/releaseUpdate.test.mjs sets it).
 
+import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 export const API = () => (process.env.CREWDECK_RELEASES_API || 'https://api.github.com').replace(/\/+$/, '')
 /** owner/name of a GitHub repository. */
 export const REPO = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/
@@ -45,4 +49,69 @@ export async function newerReleases(bundle) {
     .map(r => ({ version: String(r.tag_name).replace(/^v/, ''), date: Date.parse(r.published_at) || 0, title: String(r.name || r.tag_name).trim(), assets: Array.isArray(r.assets) ? r.assets : [] }))
     .filter(r => r.assets.some(a => a.name === archiveName(r.version, bundle.os, bundle.arch)))
     .sort((a, b) => newer(a.version, b.version) ? -1 : newer(b.version, a.version) ? 1 : 0)
+}
+
+// ---- the swap's journal -------------------------------------------------------------------------------------------------
+// setup.mjs updateRelease writes in .update-old/journal.json what it is about to change, before it changes it, and
+// .update-old/complete once the new version is fully in place. A crash or power cut between the two leaves the journal
+// without `complete`: the launcher's next start puts the old version back from it (recoverCutUpdate).
+export const UPDATE_OLD = '.update-old'
+/** Where the bundle's Node.js is, and the names it takes during a swap. */
+export function nodePaths(win) {
+  const file = join('runtime', win ? 'node.exe' : join('bin', 'node'))
+  const at = s => file.replace(/node(\.exe)?$/, `node.${s}$1`)
+  return { file, old: at('old'), next: at('new'), bad: at('bad') }
+}
+
+/** A journal of one swap. Each step is written down before it is taken. */
+export function swapJournal(root, win) {
+  const steps = []
+  const file = join(root, UPDATE_OLD, 'journal.json')
+  return {
+    note(step) { steps.push(step); writeFileSync(file, JSON.stringify({ win, steps })) },
+    complete() { writeFileSync(join(root, UPDATE_OLD, 'complete'), '') },
+  }
+}
+
+/** Undoes what the journal says was (or was about to be) changed, last step first. Every step is safe to undo whether
+ *  or not it was taken. Returns what could not be undone, and whether the new hook installer had started. */
+export function restoreRelease(root) {
+  const old = join(root, UPDATE_OLD)
+  let journal
+  try { journal = JSON.parse(readFileSync(join(old, 'journal.json'), 'utf8')) } catch { return { errors: [], hook: false } }
+  const node = nodePaths(journal.win)
+  const errors = []
+  const at = p => join(root, p)
+  for (const step of [...journal.steps].reverse()) {
+    try {
+      if (step.t === 'move' && existsSync(join(old, step.e))) {
+        rmSync(at(step.e), { recursive: true, force: true })
+        renameSync(join(old, step.e), at(step.e))
+      } else if (step.t === 'add') rmSync(at(step.e), { recursive: true, force: true })
+      else if (step.t === 'node') {
+        rmSync(at(node.next), { force: true })
+        if (existsSync(at(node.old))) {
+          // The new one may be the Node.js running this (the launcher's start): it can't be deleted on Windows, only renamed.
+          rmSync(at(node.bad), { force: true })
+          if (existsSync(at(node.file))) renameSync(at(node.file), at(node.bad))
+          renameSync(at(node.old), at(node.file))
+        }
+      } else if (step.t === 'output') rmSync(at('.output-next'), { recursive: true, force: true })
+    } catch (e) { errors.push(`${step.e ?? step.t}: ${e.message}`) }
+  }
+  return { errors, hook: journal.steps.some(s => s.t === 'hook') }
+}
+
+/** At the launcher's start, in a release bundle: an update cut short (no `complete`) is undone, and the old version's
+ *  hook installed again if the new one's had started. Returns null when there was nothing to undo. */
+export function recoverCutUpdate(root) {
+  const old = join(root, UPDATE_OLD)
+  if (!existsSync(join(old, 'journal.json')) || existsSync(join(old, 'complete'))) return null
+  const r = restoreRelease(root)
+  if (r.hook && !r.errors.length) {
+    const hook = spawnSync(process.execPath, [join(root, 'scripts', 'setup.mjs'), 'install', '--from=release'], { cwd: root, stdio: 'inherit' })
+    if (hook.status !== 0) r.errors.push('the hook of the version you had was not installed again')
+  }
+  if (!r.errors.length) rmSync(old, { recursive: true, force: true })
+  return r
 }

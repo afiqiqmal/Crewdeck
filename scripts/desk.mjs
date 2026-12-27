@@ -14,6 +14,7 @@ import { createServer } from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { appBrowser, localBase } from './paths.mjs'
+import { nodePaths, recoverCutUpdate, UPDATE_OLD } from './release.mjs'
 import { startTray } from './tray.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -136,10 +137,17 @@ function newest(path) {
 const built = join(root, '.output', 'server', 'index.mjs')
 const sourceAt = Math.max(...['app', 'server', 'shared', 'public', 'nuxt.config.ts', 'package-lock.json'].map(p => newest(join(root, p))))
 const stale = existsSync(built) && sourceAt > statSync(built).mtimeMs
-// A release bundle (ADR 0041) has no source to build from. What its last update left (setup.mjs updateRelease) goes now:
-// nothing of it runs any more.
+// A release bundle (ADR 0041) has no source to build from. An update cut short (crash, power cut) is undone first, from
+// its journal; then what the last update left (setup.mjs updateRelease) goes: nothing of it runs any more.
 if (existsSync(join(root, 'crewdeck-bundle.json'))) {
-  for (const f of ['.update-next', '.update-old', join('runtime', 'node.old.exe'), join('runtime', 'bin', 'node.old')]) rmSync(join(root, f), { recursive: true, force: true })
+  const cut = recoverCutUpdate(root)
+  if (cut) {
+    if (cut.errors.length) say(`The last update was cut short, and the version you had could not all be put back:\n  ${cut.errors.join('\n  ')}\nDownload Crewdeck again and run its install file: your history and settings stay.`)
+    else say('The last update was cut short, so the version you had is back. Start Crewdeck again.')
+    process.exit(1)
+  }
+  const node = nodePaths(process.platform === 'win32')
+  for (const f of ['.update-next', UPDATE_OLD, node.old, node.next, node.bad]) try { rmSync(join(root, f), { recursive: true, force: true }) } catch {}
   if (!existsSync(built)) {
     say('This copy of Crewdeck is incomplete (.output is missing). Download it again.')
     process.exit(1)

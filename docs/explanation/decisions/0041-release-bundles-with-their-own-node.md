@@ -38,7 +38,8 @@ The clone stays as it is, for contributors and for anyone who changes the code.
   by the server). It updates from GitHub releases instead (added the same day): the check asks the releases API of the
   repository in `crewdeck-bundle.json`, and Update runs `setup.mjs update --release=<version>`, which downloads the
   archive, checks its SHA-256, swaps the files in (the build as `.output-next`, a running Node.js renamed to `node.old`)
-  and puts the old ones back when a later step fails. The checksum comes from the same release as the archive: it
+  and puts the old ones back when a later step fails. Every change of the swap is written to a journal first, and a
+  mark when all are done: a crash or power cut in between is undone from the journal at the next start (added after review). The checksum comes from the same release as the archive: it
   catches a broken download, not a forged release; a signature is the next step.
 - On Windows a hook command must start with a path PowerShell and Git Bash both run: when the bundle's folder has a
   space, its short (8.3) name is written instead (not yet verified on a machine with short names turned off).
