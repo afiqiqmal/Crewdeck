@@ -229,18 +229,12 @@ say(`Crewdeck on ${url}`)
 if (args.includes('--no-window')) await new Promise(() => {})
 
 await closeLeftWindow(profileDir(home))
-const opened = Date.now()
 win = await openWindow(home, readKey())
 if (!win) {
   say(`${mac ? 'No Chrome, Edge, Brave or Chromium for a window of its own: opened in your browser' : 'Edge not found: open the URL above in a browser'}. Ctrl+C stops.`)
   await new Promise(() => {})
 }
-win.on('exit', () => {
-  // Gone at once: the browser handed the window to one already open on this profile (Windows, where an earlier window
-  // is not looked for), not closed by the user. Stopping here would end Crewdeck before it was seen.
-  if (Date.now() - opened < 4000) return say('The window opened in a browser window already running on its profile: closing it does not stop Crewdeck here. Ctrl+C does.')
-  say('Window closed.'); stop()
-})
+win.on('exit', () => { say('Window closed.'); stop() })
 if (process.platform === 'win32') {
   tray = startTray(win.pid)
   if (trayShows) tray.show(trayShows)
