@@ -18,7 +18,7 @@ The files end in `.cmd` on Windows and `.command` on macOS; the steps name the W
    apostrophe (Nuxt cannot build there), runs `npm ci` (`.npmrc` skips install scripts: better-sqlite3 would try to compile), installs the hook
    (`node hooks\install.mjs`: merges entries into `~/.claude/settings.json`, keeps a backup, writes `.env` with the
    token and port), builds the app, and adds a **Crewdeck** shortcut to the Start menu and the desktop (macOS: `~/Applications/Crewdeck.app`, a script that
-   carries the terminal's `PATH`, because Finder starts apps without it; its log is `~/Library/Logs/Crewdeck.log`).
+   carries the terminal's `PATH`, because Finder starts apps without it, and runs `start.command`; its log is `~/Library/Logs/Crewdeck.log`).
    `--no-shortcut` skips that.
    Other arguments go to the hook installer: `install.cmd --stop` also allows Stop from the dashboard. It makes every tool call
    wait about 75 ms; see [ADR 0007](../explanation/decisions/0007-stop-at-next-tool-call.md).
@@ -44,6 +44,23 @@ The files end in `.cmd` on Windows and `.command` on macOS; the steps name the W
    | `start.cmd --build` | Rebuild first, even if the build looks up to date. |
 
 4. New sessions appear on their first event; sessions already open appear when Crewdeck starts.
+
+## From a release bundle instead of a clone
+
+A bundle ([ADR 0041](../explanation/decisions/0041-release-bundles-with-their-own-node.md)) is the app already built,
+with its own Node.js in `runtime/`: no Git, no Node.js to install, no `npm ci`, no build.
+
+1. Unpack `crewdeck-<version>-<os>-<arch>` (`.zip` on Windows, `.tar.gz` elsewhere) into a folder of your own, best
+   one without spaces in its path (Windows: see the hook command in the
+   [reference](../reference/hook-and-installer.md#installmjs)).
+2. Run `install.cmd` (macOS and Linux: `./install.command`). It finds `crewdeck-bundle.json` and does only the Claude
+   Code check, the hook (written with the bundle's `runtime` Node.js) and the shortcuts.
+3. Start it as above. There is no `update` file: Settings → General → Updates finds newer releases on GitHub and
+   installs one on a click (no Rebuild and restart: a bundle has no source). By hand: unpack the new version and run its
+   install file; your history and settings stay in the data folder.
+
+To make a bundle: `npm ci`, then `node scripts/bundle.mjs` on the system it is for. Options and contents:
+[hook and installer reference](../reference/hook-and-installer.md#release-bundles).
 
 ## Day to day
 

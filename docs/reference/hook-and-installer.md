@@ -11,6 +11,8 @@ Sources: [hook.mjs](../../hooks/hook.mjs) (current `VERSION = 13`, Claude Code o
 | `uninstall` | `node scripts/setup.mjs uninstall`: hook, this folder's shortcuts, and the history when you type `delete` |
 | `start` | `node scripts/desk.mjs` |
 
+Each file uses `runtime\node.exe` (macOS, Linux: `runtime/bin/node`) when that exists (a [release bundle](#release-bundles)), else `node` from the `PATH`.
+
 [setup.mjs](../../scripts/setup.mjs) also has `check-node` (exit code 0 when the version works) and `--no-shortcut`. A
 question gets "no" when there is no terminal to answer in. Per-system folders and browsers:
 [paths.mjs](../../scripts/paths.mjs).
@@ -36,6 +38,10 @@ What it writes:
 
 Exit code 2: nothing changed, because the hook belongs to a copy on another port. On macOS each command starts with
 `PATH="$PATH:<folder of node>"`, because an app started from the Dock may run hooks without `node` on its `PATH`.
+
+In a [release bundle](#release-bundles) each command starts with the bundle's own Node.js instead of `node`: quoted on
+macOS and Linux; on Windows unquoted (PowerShell would read a quoted first word as text), so a path with a space is
+written as its short 8.3 name, and when Windows has none, `node` from the `PATH` is used with a warning.
 
 `CLAUDE_CONFIG_DIR` and `OBSERVER_PORT` in the environment change where it writes and which port it uses.
 
@@ -83,6 +89,44 @@ command contains `.the-observer/hook.mjs`; re-running the installer replaces onl
 | `spool.jsonl` | Events the hook could not deliver. Drained by the server every 60 s and at start. Stops growing at 50 MB. |
 | `replies/<id>/` | Files attached to dashboard replies and Desk chat messages. Deleted by retention. |
 | `limits-at` | Stamp file that throttles `--limits`. |
+
+## Release bundles
+
+[scripts/bundle.mjs](../../scripts/bundle.mjs) ([ADR 0041](../explanation/decisions/0041-release-bundles-with-their-own-node.md))
+makes `dist/crewdeck-<version>-<os>-<arch>/` and an archive beside it (`.zip` on Windows, `.tar.gz` elsewhere) with a
+`.sha256` file. Run it on the system the bundle is for, after `npm ci`.
+
+| Option | Effect |
+|---|---|
+| `--node=<x.y.z>` | Node.js version to include. Default: the one running the script. |
+| `--out=<dir>` | Where to write. Default `dist/` (ignored by Git). |
+| `--no-archive` | The folder only. |
+| `--repo=<owner/name>` | The GitHub repository its updates come from, written into `crewdeck-bundle.json`. Default: from the `origin` remote. |
+
+| In the bundle | From |
+|---|---|
+| `.output/` | `nuxt build` straight into the bundle; source maps removed, only this system's better-sqlite3 binary kept |
+| `scripts/` | `desk.mjs`, `deskHost.mjs`, `paths.mjs`, `release.mjs`, `setup.mjs`, `tray.mjs`, `tray.ps1`, `nextStepMcp.mjs` |
+| `shared/remoteLink.ts` | Imported by `deskHost.mjs` |
+| `package.json` | Only `{ "type": "module" }`: without it Node.js uses the nearest `package.json` above the bundle's folder, and `"type": "commonjs"` there stops the chat host |
+| `hooks/` | `hook.mjs`, `install.mjs` |
+| `public/` | `crewdeck.ico`, `crewdeck.icns` (shortcut icons) |
+| `install`, `start`, `uninstall` | `.cmd` on Windows, `.command` elsewhere; no `update` |
+| `runtime/` | The official Node.js binary and its LICENSE, checked against nodejs.org's `SHASUMS256.txt` |
+| `crewdeck-bundle.json` | `version`, `os`, `arch`, `node`, `repo`, `commit`, `builtAt` |
+
+On macOS a `.node` file without a valid signature gets an ad-hoc one (`codesign -s -`). Before archiving, the script runs
+`setup.mjs check-node` with the bundled Node.js. It unpacks and archives with `tarExe()`, as the update does.
+
+`crewdeck-bundle.json` switches on bundle mode:
+
+| Where | In a bundle |
+|---|---|
+| `setup.mjs install` | No packages, no build (stops when `.output` is missing); steps are hook and shortcuts. `Crewdeck.app` starts the bundle's Node.js. |
+| `setup.mjs update` | Without `--release`: stops (update from Settings, or download the new release). `--release=<x.y.z>` (the dashboard's Update button): gets that release from the GitHub repository in `crewdeck-bundle.json` ([scripts/release.mjs](../../scripts/release.mjs); `CREWDECK_RELEASES_API` replaces `https://api.github.com` in tests), downloads only from `github.com`, checks the archive against its `.sha256`, unpacks it into `.update-next` (on Windows with Windows' own `tar.exe`, `tarExe()`: Git's GNU tar can't read a zip), then puts each changed entry in: a file is copied to `.update-old` (under a `.part` name, then renamed) and the new one renamed over it, so it is never missing; a folder takes two renames (the old one to `.update-old`, the new one in). It puts the build in as `.output-next`, copies a changed Node.js in beside the old one (`node.new`) and swaps them by renaming (the old one to `node.old`; a `node.old` left by an earlier update that is still running the launcher, which Windows won't delete, is renamed aside to `node.old-<time>`), and runs the new hook installer. It refuses to start while `.update-old` holds a journal without `complete` (an undo that did not finish: the launcher's start retries it). Each change is written to `.update-old/journal.json` before it is made (written whole to `journal.json.new`, synced, then renamed over it, so a crash leaves the last whole journal), and `.update-old/complete` once all are done. A failure before the swap changes nothing; after it, the old files come back (`restoreRelease` in release.mjs replays the journal backwards). Changed files get the current time, unchanged ones the old one, so only a changed launcher asks for a reopen. |
+| `hooks/install.mjs` | Hook command with the bundle's Node.js (see above). |
+| `scripts/desk.mjs` | Never builds; stops when `.output` is missing. An update cut short (a journal without `complete`: crash, power cut) is undone first from its journal, the old version's hook installed again, and the launcher stops with a message to start again. A journal that can't be read is an error: `.update-old` is kept and the launcher says the old version could not all be put back. Then deletes what an update left: `.update-next`, `.update-old` (`dropUpdateOld()`: `journal.json` first, so a delete cut short never reads as a cut update), `runtime/node.old`, `node.new`, `node.bad` and their `-<time>` copies (`dropNodeLeftovers()`; one still in use stays), and swaps in a build still waiting in `.output-next` (`swapBuild()` in release.mjs: an update that finished without the server's restart, or a crash between the swap's two renames). |
+| `start.cmd` / `start.command` | In a bundle, `runtime/node(.exe)`; when an update was cut between its two renames, `node.old` instead (the launcher then puts it back). When `scripts/desk.mjs` is missing and `.update-old/scripts/desk.mjs` is there (cut between the two renames of `scripts/`), they move that folder back first; the journal replay then skips that step. `Crewdeck.app` runs `start.command`, so it gets both. `start.cmd` runs the launcher as `(… || pause) & exit /b`: cmd reads that line whole, so an update that replaces `start.cmd` while it runs is never read from the middle. |
 
 ## Environment variables
 

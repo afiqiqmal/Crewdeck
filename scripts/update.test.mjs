@@ -24,7 +24,7 @@ const update = to => spawnSync(process.execPath, ['scripts/setup.mjs', 'update',
 const has = file => existsSync(join(copy, file))
 
 for (const d of ['scripts', 'hooks', 'nuxt', 'extra']) mkdirSync(join(origin, d), { recursive: true })
-for (const f of ['setup.mjs', 'paths.mjs']) cpSync(join(repo, 'scripts', f), join(origin, 'scripts', f))
+for (const f of ['setup.mjs', 'paths.mjs', 'release.mjs']) cpSync(join(repo, 'scripts', f), join(origin, 'scripts', f))
 put('.gitignore', 'node_modules\n.output*\nhook-ran\n')
 put('hooks/hook.mjs', '// 1\n')
 put('hooks/install.mjs', `import { cpSync, mkdirSync, writeFileSync } from 'node:fs'

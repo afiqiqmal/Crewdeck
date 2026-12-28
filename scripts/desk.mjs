@@ -14,6 +14,7 @@ import { createServer } from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { appBrowser, localBase } from './paths.mjs'
+import { dropNodeLeftovers, dropUpdateOld, recoverCutUpdate, swapBuild } from './release.mjs'
 import { startTray } from './tray.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -136,7 +137,26 @@ function newest(path) {
 const built = join(root, '.output', 'server', 'index.mjs')
 const sourceAt = Math.max(...['app', 'server', 'shared', 'public', 'nuxt.config.ts', 'package-lock.json'].map(p => newest(join(root, p))))
 const stale = existsSync(built) && sourceAt > statSync(built).mtimeMs
-if (args.includes('--build') || !existsSync(built) || stale) {
+// A release bundle (ADR 0041) has no source to build from. An update cut short (crash, power cut) is undone first, from
+// its journal; then what the last update left (setup.mjs updateRelease) goes: nothing of it runs any more.
+if (existsSync(join(root, 'crewdeck-bundle.json'))) {
+  const cut = recoverCutUpdate(root)
+  if (cut) {
+    if (cut.errors.length) say(`The last update was cut short, and the version you had could not all be put back:\n  ${cut.errors.join('\n  ')}\nDownload Crewdeck again and run its install file: your history and settings stay.`)
+    else say('The last update was cut short, so the version you had is back. Start Crewdeck again.')
+    process.exit(1)
+  }
+  try { rmSync(join(root, '.update-next'), { recursive: true, force: true }) } catch {}
+  try { dropUpdateOld(root) } catch {}
+  dropNodeLeftovers(root, process.platform === 'win32')
+  // A finished update whose server never restarted (Crewdeck or the computer stopped) left its build in .output-next.
+  // Safe here: undoing a cut update above removes .output-next.
+  try { if (swapBuild(root)) say('Swapped in the new build.') } catch (err) { say(`Could not swap in the new build (${err.message}): starting the current one.`) }
+  if (!existsSync(built)) {
+    say('This copy of Crewdeck is incomplete (.output is missing). Download it again.')
+    process.exit(1)
+  }
+} else if (args.includes('--build') || !existsSync(built) || stale) {
   say(stale ? 'The code changed since the last build: building (about a minute)…' : 'Building (about a minute)…')
   // npm writes the second file last: missing or older means an install was cut short (window closed during an update).
   const at = f => existsSync(join(root, f)) ? statSync(join(root, f)).mtimeMs : 0
@@ -185,23 +205,6 @@ process.on('SIGTERM', () => stop())
 process.on('SIGHUP', () => stop()) // Terminal closed
 host.on('exit', (code) => { if (!stopping) { say(`Chat host stopped${code ? ` (code ${code})` : ''}.`); stop(1) } })
 
-// Settings → Rebuild and restart built into .output-next; with the server stopped, nothing locks .output any more.
-function swapBuild() {
-  const next = join(root, '.output-next')
-  if (!existsSync(join(next, 'server', 'index.mjs'))) return
-  const cur = join(root, '.output')
-  const old = join(root, '.output-old')
-  rmSync(old, { recursive: true, force: true })
-  for (let i = 0; ; i++) {
-    try { if (existsSync(cur)) renameSync(cur, old); break } catch (err) {
-      if (i >= 20) throw err
-      spawnSync(process.execPath, ['-e', 'setTimeout(()=>{},250)']) // Windows may hold the old server's files a moment longer
-    }
-  }
-  try { renameSync(next, cur) } catch (err) { if (existsSync(old)) renameSync(old, cur); throw err }
-  rmSync(old, { recursive: true, force: true, maxRetries: 5 })
-  say('Swapped in the new build.')
-}
 function startServer() {
   server = spawn(process.execPath, [join(root, '.output', 'server', 'index.mjs')], { cwd: root, env: { ...env, OBSERVER_DASHBOARD_KEY: readKey() }, stdio: ['inherit', 'inherit', 'inherit', 'ipc'] })
   server.on('message', (m) => { if (m?.tray) { trayShows = m.tray; tray?.show(trayShows) } })
@@ -209,7 +212,8 @@ function startServer() {
     if (stopping) return
     if (code === 75) {
       say('Restarting the server (New Chats keep running)…')
-      try { swapBuild() } catch (err) { say(`Could not swap in the new build (${err.message}): starting the current one.`) }
+      // Settings → Rebuild and restart, or an update, built into .output-next; with the server stopped, nothing locks .output.
+      try { if (swapBuild(root)) say('Swapped in the new build.') } catch (err) { say(`Could not swap in the new build (${err.message}): starting the current one.`) }
       return startServer()
     }
     say(`Server stopped${code ? ` (code ${code})` : ''}.`)

@@ -49,7 +49,7 @@ signals, real progress only, attention queue first, cards neutral): see
 | Topic | Decision |
 |---|---|
 | OS | Windows; macOS since 2026-12-24, written without a Mac; run on Apple silicon by contributors since 2026-12-26, parts still unconfirmed (ADR 0032) |
-| Delivery | One Nuxt 4 app (Nitro backend inside) running on the Windows host, browser UI (Docker dropped: the app starts `claude` itself) |
+| Delivery | One Nuxt 4 app (Nitro backend inside) running on the Windows host, browser UI (Docker dropped: the app starts `claude` itself). From a git clone, or a release bundle with its own Node.js (ADR 0041) |
 | Users | One user on their own device, nothing to type. The hook has a token, the dashboard a key: the launcher signs its window in (ADR 0034). |
 | Main use | One view across Claude Code sessions in many Antigravity workspaces |
 | Runtimes | Claude Code only |
@@ -147,7 +147,7 @@ server/
 shared/types.ts          types shared by server and app; crewTheme.ts = Crew theme format and check   crew-themes.json = the theme list
 hooks/hook.mjs           the hook (runs on the host)     hooks/install.mjs  installer / --uninstall
 .github/workflows/       check.yml: tests and build on Windows, macOS and Linux, links and theme list on Windows, on every pull request
-scripts/                 desk.mjs (launcher), setup.mjs (install/update/uninstall), paths.mjs, deskHost.mjs (chat host), tray.mjs (icon beside the Windows clock), nextStepMcp.mjs (New Chats' next-step card), replay.mjs, crew-theme.mjs (check a Crew theme), crew-theme-pictures.mjs (draw its animations), *.test.mjs,
+scripts/                 desk.mjs (launcher), setup.mjs (install/update/uninstall), bundle.mjs (release bundle with its own Node.js, ADR 0041), paths.mjs, deskHost.mjs (chat host), tray.mjs (icon beside the Windows clock), nextStepMcp.mjs (New Chats' next-step card), replay.mjs, crew-theme.mjs (check a Crew theme), crew-theme-pictures.mjs (draw its animations), *.test.mjs,
                          importOld.mjs
 ```
 
@@ -156,6 +156,7 @@ scripts/                 desk.mjs (launcher), setup.mjs (install/update/uninstal
 ```bash
 # production (Windows host)
 install.cmd                       # Node check, then scripts/setup.mjs: npm ci, hook, build, shortcuts (update.cmd, uninstall.cmd too; macOS: *.command)
+node scripts/bundle.mjs           # release bundle for this system in dist/ (build + scripts + its own Node.js; ADR 0041)
 start.cmd                         # host, see README: build if needed, run on http://localhost:4317
 
 # development
@@ -164,6 +165,7 @@ OBSERVER_URL=http://127.0.0.1:3000 node scripts/replay.mjs   # 9 simulated sessi
 OBSERVER_URL=http://127.0.0.1:3000 node scripts/replay.mjs --check   # same, then asserts statuses, tasks, masking
 npm test                                                             # ~5 s, no server: i18n.mjs (texts against the language files) + stableOrder.test.mjs (board ordering) + format.test.mjs (tool runs in words) + robotMoves.test.mjs (3D robots) + reducer.test.mjs (hook payload → adapter → reducer → SQLite state; add a case when an event's effect changes) + safety.test.mjs (what the security audit closed) + colors.test.mjs (the user's own colours) + crewTheme.test.mjs (what is a good Crew theme) + chatText.test.mjs (JSON in the chat, tips)
 npm run test:update              # ~15 s, no network: the Update button's work on a stand-in clone (setup.mjs --in-app, server/utils/update.ts)
+npm run test:release             # a few s, no network: a release bundle's update from a stand-in GitHub on localhost (setup.mjs --release, scripts/release.mjs)
 OBSERVER_URL=http://127.0.0.1:4318 node scripts/remoteApproval.test.mjs  # real hook + browser approve/deny (throwaway server only)
 node scripts/desk.test.mjs        # New Chat end to end against real Claude Code (Haiku/Sonnet, a few cents); own server on :4319
 OBSERVER_TEST_SERVER=<BUILD>/server/index.mjs node scripts/deskHost.test.mjs   # New Chat survives a server restart (host :4322, server :4323; Haiku, cents)
@@ -187,7 +189,7 @@ shapes; the reducer, store, API and UI work on NormalisedEvents. Keep payload-sp
 
 ## 9. Conventions and rules
 
-- Privacy: everything stays local; port bound to 127.0.0.1. Only requests out: the update check (`git fetch`, setting `checkUpdates`, ADR 0033), and GitHub for the stars when the Crew theme window opens and on a click on Install/Update of a Crew theme (ADR 0037). Mask every stored string through
+- Privacy: everything stays local; port bound to 127.0.0.1. Only requests out: the update check (`git fetch`; in a release bundle the GitHub releases API, and a click on Update downloads from GitHub; setting `checkUpdates`, ADR 0033/0041), and GitHub for the stars when the Crew theme window opens and on a click on Install/Update of a Crew theme (ADR 0037). Mask every stored string through
   `server/utils/mask.ts`. Never store file contents (Write/Edit content → size only). Prompt
   storage can be turned off. Attachments are read on demand, never copied into the DB: `/api/files` (`requireDashboardRead`)
   answers only a loopback Host and the dashboard's own page (`Sec-Fetch-Site`), takes only `<root>/<folder>/<name>`, and
