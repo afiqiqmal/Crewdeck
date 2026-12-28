@@ -108,6 +108,7 @@ makes `dist/crewdeck-<version>-<os>-<arch>/` and an archive beside it (`.zip` on
 | `.output/` | `nuxt build` straight into the bundle; source maps removed, only this system's better-sqlite3 binary kept |
 | `scripts/` | `desk.mjs`, `deskHost.mjs`, `paths.mjs`, `release.mjs`, `setup.mjs`, `tray.mjs`, `tray.ps1`, `nextStepMcp.mjs` |
 | `shared/remoteLink.ts` | Imported by `deskHost.mjs` |
+| `package.json` | Only `{ "type": "module" }`: without it Node.js uses the nearest `package.json` above the bundle's folder, and `"type": "commonjs"` there stops the chat host |
 | `hooks/` | `hook.mjs`, `install.mjs` |
 | `public/` | `crewdeck.ico`, `crewdeck.icns` (shortcut icons) |
 | `install`, `start`, `uninstall` | `.cmd` on Windows, `.command` elsewhere; no `update` |
@@ -115,7 +116,7 @@ makes `dist/crewdeck-<version>-<os>-<arch>/` and an archive beside it (`.zip` on
 | `crewdeck-bundle.json` | `version`, `os`, `arch`, `node`, `repo`, `commit`, `builtAt` |
 
 On macOS a `.node` file without a valid signature gets an ad-hoc one (`codesign -s -`). Before archiving, the script runs
-`setup.mjs check-node` with the bundled Node.js.
+`setup.mjs check-node` with the bundled Node.js. It unpacks and archives with `tarExe()`, as the update does.
 
 `crewdeck-bundle.json` switches on bundle mode:
 

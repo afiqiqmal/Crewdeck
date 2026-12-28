@@ -223,7 +223,7 @@ await test('a second update with a new Node.js while the first one\'s node.old s
   const dir = join(copy, nodeFile, '..')
   assert.equal(readdirSync(dir).filter(n => /^node\.old-\d+/.test(n)).length, 1, 'the busy one renamed aside')
   dropNodeLeftovers(copy, win)
-  assert.deepEqual(readdirSync(dir).filter(n => n.startsWith('node.')), [], 'all gone at the next start')
+  assert.deepEqual(readdirSync(dir).filter(n => /^node\.(old|new|bad)/.test(n)), [], 'all gone at the next start')
   assert.equal(read(nodeFile), 'node-b')
 })
 
