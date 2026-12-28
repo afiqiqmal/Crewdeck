@@ -20,7 +20,7 @@ export function restartState(): ServerState {
 function launcherChanged() {
   const started = Number(process.env.OBSERVER_LAUNCHER)
   // A release bundle's update may bring another Node.js too (scripts/setup.mjs updateRelease).
-  return !!started && [...['desk.mjs', 'deskHost.mjs', 'paths.mjs', 'tray.mjs', 'tray.ps1'].map(f => `scripts/${f}`), 'runtime/node.exe', 'runtime/bin/node'].some((f) => {
+  return !!started && [...['desk.mjs', 'release.mjs', 'deskHost.mjs', 'paths.mjs', 'tray.mjs', 'tray.ps1'].map(f => `scripts/${f}`), 'runtime/node.exe', 'runtime/bin/node'].some((f) => {
     try { return statSync(f).mtimeMs > started } catch { return false }
   })
 }

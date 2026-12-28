@@ -5,7 +5,7 @@
 // and are checked by `replay.mjs --check` against a running server.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import Database from 'better-sqlite3'
@@ -478,6 +478,41 @@ check('retention deletes the hook data, not the event', () => {
     copy.close()
     assert.equal(states[2].error, '')
     assert.ok(bad.error && bad.file === states[2].file)
+  })
+  // Two copies in one second have one name: the second must not count as an older copy and be deleted.
+  const quick = join(dataDir, 'quick')
+  mkdirSync(quick)
+  saveSettings({ backupFolder: quick, backupKeep: 1 })
+  await new Promise(r => setTimeout(r, 1010 - Date.now() % 1000)) // the start of a second
+  const twice = [await backupNow(), await backupNow()]
+  check('backup: two copies in one second leave one', () => {
+    assert.equal(twice[0].file, twice[1].file, 'not made in the same second')
+    assert.deepEqual(readdirSync(quick), [basename(twice[1].file)])
+    assert.equal(twice[1].error, '')
+  })
+}
+
+// The code panel: saving, and Replace in files
+{
+  const { readCode, replaceInFile, searchRegExp, writeCode } = await jiti.import(join(root, 'server/utils/code.ts'))
+  const file = join(dataDir, 'latin1.txt')
+  check('code: a file that is not UTF-8 is shown but never written', () => {
+    const bytes = Buffer.from('caf\xe9\nport=1\n', 'latin1')
+    writeFileSync(file, bytes)
+    const open = readCode(file)
+    for (const force of [false, true]) assert.throws(() => writeCode(file, open.content.replace('1', '2'), open.hash, { force }), { statusCode: 415 })
+    assert.deepEqual(readFileSync(file), bytes)
+    writeFileSync(file, 'café\nport=1\n')
+    const good = readCode(file)
+    writeCode(file, good.content.replace('1', '2'), good.hash, {})
+    assert.equal(readFileSync(file, 'utf8'), 'café\nport=2\n')
+  })
+  check('code: whole word also works for a term that starts or ends with a symbol', () => {
+    const word = q => searchRegExp(q, { regex: false, caseSensitive: true, word: true }, 'g')
+    writeFileSync(file, 'total = $price + $prices + price\n')
+    assert.equal(replaceInFile(file, word('$price'), '$cost', false), 1)
+    assert.equal(replaceInFile(file, word('price'), 'cost', false), 1)
+    assert.equal(readFileSync(file, 'utf8'), 'total = $cost + $prices + cost\n')
   })
 }
 

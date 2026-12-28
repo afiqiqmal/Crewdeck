@@ -74,7 +74,8 @@ export function codeStat(path: string): { mtime: number, size: number, hash: str
 }
 
 /** Save from the editor. Refused when the file changed on disk since it was opened (Claude may have edited it),
- *  unless `force`. Line endings and a byte-order mark are written back as the file had them. */
+ *  unless `force`. Line endings and a byte-order mark are written back as the file had them. A file that is not UTF-8 is
+ *  never written: the editor shows its other characters as U+FFFD, and saving would put those in the file. */
 export function writeCode(path: string, content: unknown, baseHash: unknown, opts: { eol?: unknown, bom?: unknown, force?: unknown }) {
   if (typeof content !== 'string') throw createError({ statusCode: 400, statusMessage: 'No content' })
   const text = opts.eol === 'crlf' ? content.replace(/\r?\n/g, '\r\n') : content.replace(/\r\n/g, '\n')
@@ -82,7 +83,9 @@ export function writeCode(path: string, content: unknown, baseHash: unknown, opt
   if (buf.length > MAX_BYTES) throw createError({ statusCode: 413, statusMessage: 'Too large to save here (up to 5 MB)' })
   if (existsSync(path)) {
     if (statSync(path).isDirectory()) throw createError({ statusCode: 400, statusMessage: 'That is a folder' })
-    if (!opts.force && hashOf(readFileSync(path)) !== baseHash) {
+    const now = readFileSync(path)
+    try { utf8.decode(now) } catch { throw createError({ statusCode: 415, statusMessage: 'Not saved: this file is not UTF-8, and saving it here would damage its special characters' }) }
+    if (!opts.force && hashOf(now) !== baseHash) {
       throw createError({ statusCode: 409, statusMessage: 'The file changed on disk since you opened it' })
     }
   } else if (!opts.force) {
@@ -187,7 +190,8 @@ export async function projectFiles(root: string): Promise<{ files: string[], tru
 export function searchRegExp(query: string, o: { regex: boolean, caseSensitive: boolean, word: boolean }, flags = ''): RegExp {
   try {
     const src = o.regex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    return new RegExp(o.word ? `\\b(?:${src})\\b` : src, flags + (o.caseSensitive ? '' : 'i'))
+    // Like `git grep -w`: \b would never match a term that starts or ends with a symbol ($price).
+    return new RegExp(o.word ? `(?<!\\w)(?:${src})(?!\\w)` : src, flags + (o.caseSensitive ? '' : 'i'))
   } catch (e: any) {
     throw createError({ statusCode: 400, statusMessage: `Not a valid regular expression: ${e.message}` })
   }
