@@ -126,6 +126,15 @@ approval asked before a restart is answered after it. A few Haiku turns, a few c
    the `.nuxtrc` file, without the file.
 2. Run `OBSERVER_TEST_SERVER=<BUILD>/server/index.mjs node scripts/deskHost.test.mjs`. It ends with `deskHost.test: ok`.
 
+## Test that a killed launcher leaves nothing behind
+
+[scripts/launcherGone.test.mjs](../../scripts/launcherGone.test.mjs) starts the launcher without a window (chat host on
+:4328, server on :4329, own data folder), kills it, and checks that both ports are free again. No Claude call, about 10
+seconds. Run it after a change to how the launcher, the server or the chat host stop.
+
+1. Build: `npx nuxt build` (the launcher runs the build in `.output`).
+2. Run `node scripts/launcherGone.test.mjs`. It ends with `launcherGone.test: ok`.
+
 ## Test Remote Control's connection
 
 [scripts/remoteControl.test.mjs](../../scripts/remoteControl.test.mjs) runs a server on :4326 and a stand-in for the chat

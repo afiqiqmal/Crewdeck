@@ -129,6 +129,9 @@ export default defineNitroPlugin((nitroApp) => {
   nitroApp.hooks.hook('close', shutdownDesk)
   restoreDesks() // picks up New Chats still running on the chat host, then settles the rest
   for (const sig of ['SIGINT', 'SIGTERM'] as const) process.once(sig, () => { shutdownDesk(); process.exit(0) })
+  // The launcher is gone without stopping us (killed, crashed): its channel closes. The chat host ends too, and a server
+  // left on the port would be taken for a running Crewdeck by the next start, with every New Chat failing.
+  process.once('disconnect', () => { console.log('[observer] launcher gone: stopping'); shutdownDesk(); process.exit(0) })
   const safe = (fn: () => void, name: string) => () => {
     try {
       fn()
