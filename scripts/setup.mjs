@@ -178,7 +178,7 @@ function addLinuxDesktop() {
 Type=Application
 Name=Crewdeck
 Comment=Run and watch Claude Code
-Exec=env ${desktopQuote(`PATH=${process.env.PATH || ''}`).replace(/%/g, '%%')} ${desktopQuote(join(root, 'start.command')).replace(/%/g, '%%')}
+Exec=env CREWDECK_APP=1 ${desktopQuote(`PATH=${process.env.PATH || ''}`).replace(/%/g, '%%')} ${desktopQuote(join(root, 'start.command')).replace(/%/g, '%%')}
 Path=${root}
 Icon=${join(root, 'public', 'favicon.svg')}
 Terminal=false

@@ -5,6 +5,7 @@
 import { execFile, spawn } from 'node:child_process'
 import { accessSync, constants } from 'node:fs'
 import { delimiter, join } from 'node:path'
+import { LINUX_TERMINALS } from '../../scripts/paths.mjs'
 
 export const isLinux = process.platform === 'linux'
 
@@ -57,17 +58,8 @@ export async function linuxPickFolder(from: string): Promise<string | null> {
   throw createError({ statusCode: 501, statusMessage: 'No folder dialog found (zenity or kdialog): type the path' })
 }
 
-// Terminals, tried in order. `dir`: how it is told the folder (besides the working directory); `run`: what comes before
-// the command it should run.
-const TERMINALS: { name: string, dir: (d: string) => string[], run: string[] }[] = [
-  { name: 'gnome-terminal', dir: d => [`--working-directory=${d}`], run: ['--'] },
-  { name: 'konsole', dir: d => ['--workdir', d], run: ['-e'] },
-  { name: 'xfce4-terminal', dir: d => [`--working-directory=${d}`], run: ['-x'] },
-  { name: 'kitty', dir: d => ['--directory', d], run: [] },
-  { name: 'alacritty', dir: d => ['--working-directory', d], run: ['-e'] },
-  { name: 'wezterm', dir: d => ['start', '--cwd', d], run: ['--'] },
-  { name: 'x-terminal-emulator', dir: () => [], run: ['-e'] },
-]
+// Terminals, tried in order (scripts/paths.mjs: the launcher uses the same list).
+const TERMINALS: { name: string, dir: (d: string) => string[], run: string[] }[] = LINUX_TERMINALS
 
 /** A terminal in `folder`; with `command`, running it there. Resolves to the terminal's name. */
 export async function linuxTerminal(folder: string, command?: string[]): Promise<string> {

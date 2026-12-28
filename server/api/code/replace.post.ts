@@ -30,10 +30,11 @@ export default defineEventHandler(async (event) => {
     rels = fromGit ?? walkFiles(root).files
     if (!fromGit) maxBytes = 1024 * 1024
   }
-  const base = (root.endsWith(sep) ? root : root + sep).toLowerCase()
+  // Case ignored only where the file system ignores it (folderKey): on Linux /x/App's files are not /x/app's.
+  const base = folderKey(root.endsWith(sep) ? root : root + sep)
   const paths = rels.map((rel) => {
     const abs = resolve(root, rel)
-    if (!abs.toLowerCase().startsWith(base)) throw createError({ statusCode: 400, statusMessage: `Outside the folder: ${rel}` })
+    if (!folderKey(abs).startsWith(base)) throw createError({ statusCode: 400, statusMessage: `Outside the folder: ${rel}` })
     return abs
   })
   let files = 0

@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { createServer } from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { appBrowser, localBase } from './paths.mjs'
+import { appBrowser, LINUX_TERMINALS, localBase, onPath, snapProfile } from './paths.mjs'
 import { dropNodeLeftovers, dropUpdateOld, recoverCutUpdate, swapBuild } from './release.mjs'
 import { startTray } from './tray.mjs'
 
@@ -40,7 +40,8 @@ const PORT = Number(env.OBSERVER_PORT) || 4317
 const HOST_PORT = Number(env.OBSERVER_DESK_HOST_PORT) || PORT - 1
 const url = `http://127.0.0.1:${PORT}/`
 const local = localBase(env)
-const profileDir = home => join(env.OBSERVER_DATA_DIR === join(home, 'data') ? home : env.OBSERVER_DATA_DIR, 'edge-profile')
+const profileDir = home => snapProfile(appBrowser(), env.OBSERVER_DATA_DIR, env.OBSERVER_DATA_DIR === join(home, 'data'))
+  ?? join(env.OBSERVER_DATA_DIR === join(home, 'data') ? home : env.OBSERVER_DATA_DIR, 'edge-profile')
 /** macOS and Linux: closes a window an earlier start left open on this profile (its launcher was killed, or crashed).
  *  The browser would hand the new window to it and exit at once, which read as "Window closed" and stopped Crewdeck
  *  before anyone saw it. Only called once the port checks found no Crewdeck running, so no live window is touched. */
@@ -86,6 +87,17 @@ async function hello(key) {
 if (mac && env.CREWDECK_APP && !appBrowser()) {
   spawnSync('open', ['-a', 'Terminal', join(root, 'start.command')])
   process.exit(0)
+}
+// The same for the Linux menu entry: without a browser for a window the page opens in a tab, and closing that stops
+// nothing. A terminal runs it instead, so it can be seen and stopped. CREWDECK_APP is left out, or it would loop.
+if (process.platform === 'linux' && env.CREWDECK_APP && !appBrowser()) {
+  const t = LINUX_TERMINALS.map(t => ({ ...t, exe: onPath(t.name) })).find(t => t.exe)
+  if (t) {
+    const { CREWDECK_APP, ...rest } = process.env
+    spawn(t.exe, [...t.dir(root), ...t.run, join(root, 'start.command')], { cwd: root, env: rest, stdio: 'ignore', detached: true }).on('error', () => {}).unref()
+    process.exit(0)
+  }
+  say('No Chrome, Chromium, Edge or Brave for a window, and no terminal to run in: the page opens in your browser. Run ./start.command in a terminal to be able to stop it.')
 }
 
 const isFree = port => new Promise((resolve) => {
