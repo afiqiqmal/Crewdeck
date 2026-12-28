@@ -18,7 +18,7 @@ import { delimiter, dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { localBase } from './paths.mjs'
-import { API, archiveName, getJson, nodePaths, REPO, restoreRelease, swapJournal, tarExe, trustedDownload, UPDATE_OLD, VERSION } from './release.mjs'
+import { API, archiveName, dropUpdateOld, getJson, nodePaths, removeNode, REPO, restoreRelease, swapJournal, tarExe, trustedDownload, UPDATE_OLD, VERSION } from './release.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const [action, ...rest] = process.argv.slice(2)
@@ -279,7 +279,10 @@ async function updateRelease(version) {
   if (info?.version !== version || info.os !== bundle.os || info.arch !== bundle.arch || !existsSync(join(src, '.output', 'server', 'index.mjs'))) stop(`${name} is not Crewdeck ${version} for this system. Nothing was changed.`)
 
   step('Putting the new version in place')
-  rmSync(old, { recursive: true, force: true })
+  // Left by an update whose undo did not finish: it holds the only copy of what was there before. The launcher's start
+  // tries that undo again; until then no other update may delete it.
+  if (existsSync(join(old, 'journal.json')) && !existsSync(join(old, 'complete'))) stop('An earlier update was not fully undone. Close Crewdeck and start it again first. Nothing was changed.')
+  if (existsSync(old)) dropUpdateOld(root)
   mkdirSync(old, { recursive: true })
   const journal = swapJournal(root, win)
   const node = nodePaths(win)
@@ -306,7 +309,7 @@ async function updateRelease(version) {
     }
     if (!sameFile(join(src, node.file), join(root, node.file))) {
       // Copied beside it first, then two renames: a cut between them leaves node.old, which the start puts back.
-      rmSync(join(root, node.old), { force: true })
+      if (existsSync(join(root, node.old))) removeNode(join(root, node.old)) // may be the Node.js running the launcher (an earlier update)
       cpSync(join(src, node.file), join(root, node.next))
       if (!win) chmodSync(join(root, node.next), 0o755)
       journal.note({ t: 'node' })
@@ -331,13 +334,13 @@ async function updateRelease(version) {
     const { errors } = restoreRelease(root)
     for (const e of errors) console.error(`  ${e}`)
     // Left only when something could not be put back: the launcher's next start tries again from the journal.
-    if (!errors.length) rmSync(old, { recursive: true, force: true })
+    if (!errors.length) dropUpdateOld(root)
     rmSync(next, { recursive: true, force: true })
     stop(`The update did not work (${err.message}), so the version you had is back.`)
   }
   rmSync(next, { recursive: true, force: true })
   // Marked complete: if a file in it is still in use, the launcher's next start removes it.
-  try { rmSync(old, { recursive: true, force: true, maxRetries: 3 }) } catch {}
+  try { dropUpdateOld(root) } catch {}
   console.log(`\nCrewdeck ${version} is in place. The server restarts with it now.`)
 }
 function statIsDir(p) { try { return readdirSync(p) && true } catch { return false } }

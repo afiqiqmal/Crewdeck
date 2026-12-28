@@ -4,8 +4,8 @@
 // CREWDECK_RELEASES_API replaces https://api.github.com (only scripts/releaseUpdate.test.mjs sets it).
 
 import { spawnSync } from 'node:child_process'
-import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs'
-import { join } from 'node:path'
+import { closeSync, existsSync, fsyncSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
 export const API = () => (process.env.CREWDECK_RELEASES_API || 'https://api.github.com').replace(/\/+$/, '')
 /** owner/name of a GitHub repository. */
@@ -66,6 +66,31 @@ export function nodePaths(win) {
   return { file, old: at('old'), next: at('new'), bad: at('bad') }
 }
 
+/** Deletes a Node.js file the swap is done with. On Windows one still running (the launcher and chat host started from it
+ *  before an earlier update renamed it) can't be deleted, only renamed: it goes aside as node.old-<time>, which
+ *  dropNodeLeftovers removes at the launcher's next start. */
+export function removeNode(path) {
+  try { rmSync(path, { force: true }) } catch {
+    renameSync(path, path.replace(/(\.exe)?$/, `-${Date.now()}$1`))
+  }
+}
+/** At the launcher's start: what swaps left beside the bundle's Node.js (node.old, node.new, node.bad, and their -<time>
+ *  copies). One still in use stays for the next start. */
+export function dropNodeLeftovers(root, win) {
+  const dir = join(root, dirname(nodePaths(win).file))
+  let names = []
+  try { names = readdirSync(dir) } catch {}
+  for (const n of names) if (/^node\.(old|new|bad)(-\d+)?(\.exe)?$/.test(n)) try { rmSync(join(dir, n), { recursive: true, force: true }) } catch {}
+}
+
+/** Deletes .update-old, journal.json first. `complete` is in the same folder: deleted first (a crash, a locked file), a
+ *  journal without it would read as a cut update at the next start and undo part of one that had finished. */
+export function dropUpdateOld(root) {
+  const old = join(root, UPDATE_OLD)
+  rmSync(join(old, 'journal.json'), { force: true })
+  rmSync(old, { recursive: true, force: true, maxRetries: 3 })
+}
+
 /** A journal of one swap. Each step is written down before it is taken. It is written beside the journal, then renamed
  *  over it: a crash while writing leaves the last whole journal, never an empty or half-written one. */
 export function swapJournal(root, win) {
@@ -104,7 +129,7 @@ export function restoreRelease(root) {
         rmSync(at(node.next), { force: true })
         if (existsSync(at(node.old))) {
           // The new one may be the Node.js running this (the launcher's start): it can't be deleted on Windows, only renamed.
-          rmSync(at(node.bad), { force: true })
+          if (existsSync(at(node.bad))) removeNode(at(node.bad))
           if (existsSync(at(node.file))) renameSync(at(node.file), at(node.bad))
           renameSync(at(node.old), at(node.file))
         }
@@ -146,6 +171,6 @@ export function recoverCutUpdate(root) {
     const hook = spawnSync(process.execPath, [join(root, 'scripts', 'setup.mjs'), 'install', '--from=release'], { cwd: root, stdio: 'inherit' })
     if (hook.status !== 0) r.errors.push('the hook of the version you had was not installed again')
   }
-  if (!r.errors.length) rmSync(old, { recursive: true, force: true })
+  if (!r.errors.length) dropUpdateOld(root)
   return r
 }

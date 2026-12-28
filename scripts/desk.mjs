@@ -14,7 +14,7 @@ import { createServer } from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { appBrowser, localBase } from './paths.mjs'
-import { nodePaths, recoverCutUpdate, swapBuild, UPDATE_OLD } from './release.mjs'
+import { dropNodeLeftovers, dropUpdateOld, recoverCutUpdate, swapBuild } from './release.mjs'
 import { startTray } from './tray.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -146,8 +146,9 @@ if (existsSync(join(root, 'crewdeck-bundle.json'))) {
     else say('The last update was cut short, so the version you had is back. Start Crewdeck again.')
     process.exit(1)
   }
-  const node = nodePaths(process.platform === 'win32')
-  for (const f of ['.update-next', UPDATE_OLD, node.old, node.next, node.bad]) try { rmSync(join(root, f), { recursive: true, force: true }) } catch {}
+  try { rmSync(join(root, '.update-next'), { recursive: true, force: true }) } catch {}
+  try { dropUpdateOld(root) } catch {}
+  dropNodeLeftovers(root, process.platform === 'win32')
   // A finished update whose server never restarted (Crewdeck or the computer stopped) left its build in .output-next.
   // Safe here: undoing a cut update above removes .output-next.
   try { if (swapBuild(root)) say('Swapped in the new build.') } catch (err) { say(`Could not swap in the new build (${err.message}): starting the current one.`) }

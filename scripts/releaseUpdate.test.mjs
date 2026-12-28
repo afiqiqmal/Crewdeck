@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -88,7 +88,7 @@ let failed = 0
 async function test(name, fn) {
   try { await fn(); console.log(`ok   ${name}`) } catch (err) { failed++; console.log(`FAIL ${name}\n     ${String(err.message).split('\n').join('\n     ')}`) }
 }
-const { newer, newerReleases, recoverCutUpdate, swapBuild, trustedDownload } = await import('./release.mjs')
+const { dropNodeLeftovers, dropUpdateOld, newer, newerReleases, recoverCutUpdate, swapBuild, trustedDownload } = await import('./release.mjs')
 
 await test('versions: x.y.z compared part by part; anything else is never newer', () => {
   assert.equal(newer('1.10.0', '1.9.9'), true)
@@ -209,6 +209,61 @@ await test('a crash inside the build swap (no .output): the next start finishes 
   assert.equal(swapBuild(copy), true)
   assert.equal(read('.output/server/index.mjs'), '// server 1.1.0\n')
   assert.equal(existsSync(join(copy, '.output-old')), false)
+})
+
+await test('a second update with a new Node.js while the first one\'s node.old still runs (Windows): it goes aside', async () => {
+  fresh()
+  const nodeOld = nodeFile.replace(/node(\.exe)?$/, 'node.old$1')
+  // Stand-in for a running node.old.exe, which Windows won't delete: a folder with a file in it can't be deleted unforced either.
+  mkdirSync(join(copy, nodeOld)); writeFileSync(join(copy, nodeOld, 'busy'), '')
+  const r = await update('1.1.0')
+  assert.equal(r.status, 0, r.out)
+  assert.equal(read(nodeFile), 'node-b')
+  assert.equal(read(nodeOld), 'node-a')
+  const dir = join(copy, nodeFile, '..')
+  assert.equal(readdirSync(dir).filter(n => /^node\.old-\d+/.test(n)).length, 1, 'the busy one renamed aside')
+  dropNodeLeftovers(copy, win)
+  assert.deepEqual(readdirSync(dir).filter(n => n.startsWith('node.')), [], 'all gone at the next start')
+  assert.equal(read(nodeFile), 'node-b')
+})
+
+await test('an earlier update whose undo did not finish: the next update refuses and keeps its backup', async () => {
+  fresh()
+  mkdirSync(join(copy, '.update-old', 'scripts'), { recursive: true })
+  writeFileSync(join(copy, '.update-old', 'journal.json'), JSON.stringify({ win, steps: [{ t: 'move', e: 'scripts' }] }))
+  const r = await update('1.1.0')
+  assert.notEqual(r.status, 0)
+  assert.match(r.out, /not fully undone/)
+  assert.equal(existsSync(join(copy, '.update-old', 'journal.json')), true)
+  assert.equal(JSON.parse(read('crewdeck-bundle.json')).version, '1.0.0')
+})
+
+if (!win) await test('.update-old deleted journal first: a delete stopped half way never reads as a cut update', () => {
+  fresh()
+  const old = join(copy, '.update-old')
+  // What a finished update leaves; hooks/ can't be emptied (as a file Windows holds open), so the delete stops there.
+  mkdirSync(join(old, 'hooks'), { recursive: true })
+  writeFileSync(join(old, 'hooks', 'hook.mjs'), '')
+  writeFileSync(join(old, 'journal.json'), JSON.stringify({ win, steps: [{ t: 'add', e: 'scripts' }] }))
+  writeFileSync(join(old, 'complete'), '')
+  chmodSync(join(old, 'hooks'), 0o500)
+  try { dropUpdateOld(copy) } catch {}
+  chmodSync(join(old, 'hooks'), 0o700)
+  assert.equal(existsSync(join(old, 'journal.json')), false)
+  assert.equal(recoverCutUpdate(copy), null, 'nothing is undone')
+  assert.equal(existsSync(join(copy, 'scripts', 'setup.mjs')), true, 'the "add" step was not replayed')
+})
+
+if (win) await test('start.cmd replaced while it runs (an update): cmd never reads the new one', () => {
+  fresh()
+  cpSync(join(repo, startFile), join(copy, startFile))
+  rmSync(join(copy, 'runtime'), { recursive: true, force: true })
+  // The launcher swaps in a longer start.cmd, as an update does, then exits.
+  const next = `@echo off\r\nrem ${'x'.repeat(400)}\r\necho NEW-START-RAN\r\necho NEW-START-RAN\r\necho NEW-START-RAN\r\n`
+  writeFileSync(join(copy, 'scripts', 'desk.mjs'), `import { renameSync, writeFileSync } from 'node:fs'\nwriteFileSync('start.next', ${JSON.stringify(next)})\nrenameSync('start.next', 'start.cmd')\nconsole.log('desk ran')\n`)
+  const r = spawnSync('cmd.exe', ['/d', '/c', startFile], { cwd: copy, env, input: '', encoding: 'utf8' })
+  assert.match(r.stdout, /desk ran/)
+  assert.doesNotMatch(r.stdout + r.stderr, /NEW-START-RAN/)
 })
 
 await test('a finished update is never undone by the next start', async () => {

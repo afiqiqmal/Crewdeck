@@ -9,5 +9,7 @@ if not exist "runtime\node.exe" if exist "runtime\node.old.exe" set "NODE=%CD%\r
 rem An update cut short while it swapped scripts\ (release bundle): the old folder goes back first, or nothing could run
 rem the launcher that undoes the rest of it.
 if not exist "scripts\desk.mjs" if exist ".update-old\scripts\desk.mjs" move ".update-old\scripts" "scripts" >nul
-rem Stopped with an error: keep the window open so the reason can be read.
-"%NODE%" scripts\desk.mjs %* || pause
+rem Stopped with an error: keep the window open so the reason can be read. One line, in brackets, ending in exit:
+rem cmd reads it whole before running it, so it never reads this file again. An update may replace it meanwhile, and
+rem cmd would carry on at the same byte in the new one.
+("%NODE%" scripts\desk.mjs %* || pause) & exit /b
