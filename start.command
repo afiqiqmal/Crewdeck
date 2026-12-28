@@ -6,4 +6,7 @@ NODE=node
 [ -x runtime/bin/node ] && NODE="$PWD/runtime/bin/node"
 # An update cut short between its two renames: the old Node.js is still there, and the launcher puts it back.
 [ ! -x runtime/bin/node ] && [ -x runtime/bin/node.old ] && NODE="$PWD/runtime/bin/node.old"
+# An update cut short while it swapped scripts/ (release bundle): the old folder goes back first, or nothing could run
+# the launcher that undoes the rest of it.
+[ ! -f scripts/desk.mjs ] && [ -f .update-old/scripts/desk.mjs ] && mv .update-old/scripts scripts
 "$NODE" scripts/desk.mjs "$@"

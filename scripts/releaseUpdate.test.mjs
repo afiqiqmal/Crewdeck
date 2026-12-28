@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -18,6 +18,8 @@ const win = OS === 'win'
 const nodeFile = win ? 'runtime/node.exe' : 'runtime/bin/node'
 const ext = win ? 'zip' : 'tar.gz'
 const nameOf = v => `crewdeck-${v}-${OS}-${ARCH}`
+const startFile = `start.${win ? 'cmd' : 'command'}`
+const { tarExe } = await import('./release.mjs')
 
 /** A stand-in bundle: the real setup.mjs, paths.mjs and release.mjs; everything else small text files. */
 function makeBundle(dir, version, { hookFails = false, node = 'node-a' } = {}) {
@@ -29,7 +31,7 @@ function makeBundle(dir, version, { hookFails = false, node = 'node-a' } = {}) {
   put('.output/server/index.mjs', `// server ${version}\n`)
   put(nodeFile, node)
   put('runtime/LICENSE', 'node licence\n')
-  put(`start.${win ? 'cmd' : 'command'}`, 'start\n')
+  put(startFile, `start ${version}\n`) // changed in every version: swapped as a single file
   put('crewdeck-bundle.json', JSON.stringify({ version, os: OS, arch: ARCH, node: '1', repo: 'test/crewdeck' }))
 }
 const sha = b => createHash('sha256').update(b).digest('hex')
@@ -41,7 +43,7 @@ function release(version, opts = {}) {
   const src = join(work, 'src', version)
   makeBundle(join(src, nameOf(version)), version, opts)
   const archive = join(work, `${nameOf(version)}.${ext}`)
-  const r = spawnSync('tar', win ? ['-a', '-cf', archive, '-C', src, nameOf(version)] : ['-czf', archive, '-C', src, nameOf(version)])
+  const r = spawnSync(tarExe(), win ? ['-a', '-cf', archive, '-C', src, nameOf(version)] : ['-czf', archive, '-C', src, nameOf(version)])
   assert.equal(r.status, 0, String(r.stderr))
   const bytes = readFileSync(archive)
   files.set(`${nameOf(version)}.${ext}`, bytes)
@@ -86,7 +88,7 @@ let failed = 0
 async function test(name, fn) {
   try { await fn(); console.log(`ok   ${name}`) } catch (err) { failed++; console.log(`FAIL ${name}\n     ${String(err.message).split('\n').join('\n     ')}`) }
 }
-const { newer, newerReleases, recoverCutUpdate, trustedDownload } = await import('./release.mjs')
+const { newer, newerReleases, recoverCutUpdate, swapBuild, trustedDownload } = await import('./release.mjs')
 
 await test('versions: x.y.z compared part by part; anything else is never newer', () => {
   assert.equal(newer('1.10.0', '1.9.9'), true)
@@ -116,6 +118,7 @@ await test('an update: new files in place, the build as .output-next, the new No
   assert.equal(read(nodeFile), 'node-b')
   assert.equal(read(nodeFile.replace(/node(\.exe)?$/, 'node.old$1')), 'node-a')
   assert.equal(read('hook-ran'), '1.1.0')
+  assert.equal(read(startFile), 'start 1.1.0\n')
   assert.equal(existsSync(join(copy, '.update-next')) || existsSync(join(copy, '.update-old')), false)
 })
 
@@ -145,16 +148,67 @@ await test('an update cut short (crash before the end): the next start puts the 
   assert.equal(r.status, 9, r.out)
   assert.equal(JSON.parse(read('crewdeck-bundle.json')).version, '1.1.0', 'the swap had happened')
   assert.equal(existsSync(join(copy, '.update-old', 'complete')), false)
+  assert.equal(existsSync(join(copy, '.update-old', 'journal.json.new')), false, 'the journal is renamed into place')
+  assert.equal(readFileSync(join(copy, '.update-old', startFile), 'utf8'), 'start 1.0.0\n', 'a changed file is copied out, not moved')
   const cut = recoverCutUpdate(copy)
   assert.deepEqual(cut.errors, [])
   assert.equal(cut.hook, true)
   assert.equal(JSON.parse(read('crewdeck-bundle.json')).version, '1.0.0')
   assert.equal(read('scripts/desk.mjs'), '// desk 1.0.0\n')
+  assert.equal(read(startFile), 'start 1.0.0\n')
   assert.equal(read(nodeFile), 'node-a')
   assert.equal(existsSync(join(copy, '.output-next')), false)
   assert.equal(existsSync(join(copy, '.update-old')), false)
   assert.equal(read('hook-ran'), '1.0.0', 'the old version\'s hook installed again')
   assert.equal(recoverCutUpdate(copy), null, 'nothing left to undo')
+})
+
+await test('an unreadable journal (crash while writing it): an error, and .update-old is kept', async () => {
+  fresh()
+  assert.equal((await update('1.1.0', { CREWDECK_TEST_CUT_UPDATE: '1' })).status, 9)
+  writeFileSync(join(copy, '.update-old', 'journal.json'), '')
+  const cut = recoverCutUpdate(copy)
+  assert.equal(cut.errors.length, 1)
+  assert.match(cut.errors[0], /journal\.json could not be read/)
+  assert.equal(existsSync(join(copy, '.update-old', 'scripts', 'desk.mjs')), true, 'the old files are still there')
+})
+
+await test('cut while scripts/ was swapped: the start file puts it back, then the launcher undoes the rest', () => {
+  fresh()
+  // The old launcher, standing in for desk.mjs: it runs the recovery the real one runs at its start.
+  writeFileSync(join(copy, 'scripts', 'desk.mjs'), "import { recoverCutUpdate } from './release.mjs'\nconsole.log('desk 1.0.0', JSON.stringify(recoverCutUpdate(process.cwd())))\n")
+  cpSync(join(repo, startFile), join(copy, startFile))
+  rmSync(join(copy, 'runtime'), { recursive: true, force: true }) // the start file then uses the Node.js on the PATH
+  mkdirSync(join(copy, '.update-old'))
+  writeFileSync(join(copy, '.update-old', 'journal.json'), JSON.stringify({ win, steps: [{ t: 'move', e: 'scripts' }] }))
+  renameSync(join(copy, 'scripts'), join(copy, '.update-old', 'scripts'))
+  const r = win
+    ? spawnSync('cmd.exe', ['/d', '/c', startFile], { cwd: copy, env, input: '', encoding: 'utf8' })
+    : spawnSync('/bin/sh', [startFile], { cwd: copy, env, encoding: 'utf8' })
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.match(r.stdout, /desk 1\.0\.0 \{"errors":\[\],"hook":false\}/)
+  assert.equal(existsSync(join(copy, 'scripts', 'release.mjs')), true)
+  assert.equal(existsSync(join(copy, '.update-old')), false)
+})
+
+await test('a finished update whose server never restarted: the next start swaps its build in', async () => {
+  fresh()
+  assert.equal((await update('1.1.0')).status, 0)
+  assert.equal(recoverCutUpdate(copy), null)
+  assert.equal(swapBuild(copy), true)
+  assert.equal(read('.output/server/index.mjs'), '// server 1.1.0\n')
+  assert.equal(existsSync(join(copy, '.output-next')) || existsSync(join(copy, '.output-old')), false)
+  assert.equal(swapBuild(copy), false, 'nothing waiting any more')
+})
+
+await test('a crash inside the build swap (no .output): the next start finishes it', () => {
+  fresh()
+  renameSync(join(copy, '.output'), join(copy, '.output-old'))
+  mkdirSync(join(copy, '.output-next', 'server'), { recursive: true })
+  writeFileSync(join(copy, '.output-next', 'server', 'index.mjs'), '// server 1.1.0\n')
+  assert.equal(swapBuild(copy), true)
+  assert.equal(read('.output/server/index.mjs'), '// server 1.1.0\n')
+  assert.equal(existsSync(join(copy, '.output-old')), false)
 })
 
 await test('a finished update is never undone by the next start', async () => {

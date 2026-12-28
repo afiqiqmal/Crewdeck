@@ -14,7 +14,7 @@ import { createServer } from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { appBrowser, localBase } from './paths.mjs'
-import { nodePaths, recoverCutUpdate, UPDATE_OLD } from './release.mjs'
+import { nodePaths, recoverCutUpdate, swapBuild, UPDATE_OLD } from './release.mjs'
 import { startTray } from './tray.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -148,6 +148,9 @@ if (existsSync(join(root, 'crewdeck-bundle.json'))) {
   }
   const node = nodePaths(process.platform === 'win32')
   for (const f of ['.update-next', UPDATE_OLD, node.old, node.next, node.bad]) try { rmSync(join(root, f), { recursive: true, force: true }) } catch {}
+  // A finished update whose server never restarted (Crewdeck or the computer stopped) left its build in .output-next.
+  // Safe here: undoing a cut update above removes .output-next.
+  try { if (swapBuild(root)) say('Swapped in the new build.') } catch (err) { say(`Could not swap in the new build (${err.message}): starting the current one.`) }
   if (!existsSync(built)) {
     say('This copy of Crewdeck is incomplete (.output is missing). Download it again.')
     process.exit(1)
@@ -201,23 +204,6 @@ process.on('SIGTERM', () => stop())
 process.on('SIGHUP', () => stop()) // Terminal closed
 host.on('exit', (code) => { if (!stopping) { say(`Chat host stopped${code ? ` (code ${code})` : ''}.`); stop(1) } })
 
-// Settings → Rebuild and restart built into .output-next; with the server stopped, nothing locks .output any more.
-function swapBuild() {
-  const next = join(root, '.output-next')
-  if (!existsSync(join(next, 'server', 'index.mjs'))) return
-  const cur = join(root, '.output')
-  const old = join(root, '.output-old')
-  rmSync(old, { recursive: true, force: true })
-  for (let i = 0; ; i++) {
-    try { if (existsSync(cur)) renameSync(cur, old); break } catch (err) {
-      if (i >= 20) throw err
-      spawnSync(process.execPath, ['-e', 'setTimeout(()=>{},250)']) // Windows may hold the old server's files a moment longer
-    }
-  }
-  try { renameSync(next, cur) } catch (err) { if (existsSync(old)) renameSync(old, cur); throw err }
-  rmSync(old, { recursive: true, force: true, maxRetries: 5 })
-  say('Swapped in the new build.')
-}
 function startServer() {
   server = spawn(process.execPath, [join(root, '.output', 'server', 'index.mjs')], { cwd: root, env: { ...env, OBSERVER_DASHBOARD_KEY: readKey() }, stdio: ['inherit', 'inherit', 'inherit', 'ipc'] })
   server.on('message', (m) => { if (m?.tray) { trayShows = m.tray; tray?.show(trayShows) } })
@@ -225,7 +211,8 @@ function startServer() {
     if (stopping) return
     if (code === 75) {
       say('Restarting the server (New Chats keep running)…')
-      try { swapBuild() } catch (err) { say(`Could not swap in the new build (${err.message}): starting the current one.`) }
+      // Settings → Rebuild and restart, or an update, built into .output-next; with the server stopped, nothing locks .output.
+      try { if (swapBuild(root)) say('Swapped in the new build.') } catch (err) { say(`Could not swap in the new build (${err.message}): starting the current one.`) }
       return startServer()
     }
     say(`Server stopped${code ? ` (code ${code})` : ''}.`)

@@ -18,7 +18,7 @@ The files end in `.cmd` on Windows and `.command` on macOS; the steps name the W
    apostrophe (Nuxt cannot build there), runs `npm ci` (`.npmrc` skips install scripts: better-sqlite3 would try to compile), installs the hook
    (`node hooks\install.mjs`: merges entries into `~/.claude/settings.json`, keeps a backup, writes `.env` with the
    token and port), builds the app, and adds a **Crewdeck** shortcut to the Start menu and the desktop (macOS: `~/Applications/Crewdeck.app`, a script that
-   carries the terminal's `PATH`, because Finder starts apps without it; its log is `~/Library/Logs/Crewdeck.log`).
+   carries the terminal's `PATH`, because Finder starts apps without it, and runs `start.command`; its log is `~/Library/Logs/Crewdeck.log`).
    `--no-shortcut` skips that.
    Other arguments go to the hook installer: `install.cmd --stop` also allows Stop from the dashboard. It makes every tool call
    wait about 75 ms; see [ADR 0007](../explanation/decisions/0007-stop-at-next-tool-call.md).

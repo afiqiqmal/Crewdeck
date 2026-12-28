@@ -18,7 +18,7 @@ import { delimiter, dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { localBase } from './paths.mjs'
-import { API, archiveName, getJson, nodePaths, REPO, restoreRelease, swapJournal, trustedDownload, UPDATE_OLD, VERSION } from './release.mjs'
+import { API, archiveName, getJson, nodePaths, REPO, restoreRelease, swapJournal, tarExe, trustedDownload, UPDATE_OLD, VERSION } from './release.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const [action, ...rest] = process.argv.slice(2)
@@ -162,7 +162,8 @@ export PATH="$PATH":${sh(process.env.PATH || '')}
 LOG="$HOME/Library/Logs/Crewdeck.log"
 mkdir -p "$HOME/Library/Logs"
 cd ${sh(root)} || fail "The Crewdeck folder was moved or deleted. Run install.command in its new place."
-CREWDECK_APP=1 ${bundle ? sh(process.execPath) : 'node'} scripts/desk.mjs > "$LOG" 2>&1 || fail "Crewdeck stopped with an error. The reason is in $LOG. You can also run start.command to see it."
+# Through start.command, which puts back what an update cut short would leave missing (scripts/, the bundle's Node.js).
+CREWDECK_APP=1 /bin/sh ./start.command > "$LOG" 2>&1 || fail "Crewdeck stopped with an error. The reason is in $LOG. You can also run start.command to see it."
 `)
   chmodSync(macScript, 0o755)
   console.log(`App: ${macApp}`)
@@ -271,7 +272,7 @@ async function updateRelease(version) {
   if (!/^[0-9a-f]{64}$/.test(want ?? '') || createHash('sha256').update(bytes).digest('hex') !== want) stop(`${name} does not match its SHA-256, so it was not used. Nothing was changed.`)
   const file = join(next, name)
   writeFileSync(file, bytes)
-  if (!run('tar', ['-xf', file, '-C', next])) stop('The new version was not unpacked. Nothing was changed.')
+  if (!run(tarExe(), ['-xf', file, '-C', next])) stop('The new version was not unpacked. Nothing was changed.')
   const src = join(next, name.replace(/\.(zip|tar\.gz)$/, ''))
   let info = null
   try { info = JSON.parse(readFileSync(join(src, 'crewdeck-bundle.json'), 'utf8')) } catch {}
@@ -288,8 +289,17 @@ async function updateRelease(version) {
       if (e === '.output' || e === 'runtime') continue
       // A file that did not change stays: start.cmd may be the batch file running the launcher right now.
       if (!statIsDir(join(src, e)) && sameFile(join(src, e), join(root, e))) continue
-      if (existsSync(join(root, e))) { journal.note({ t: 'move', e }); renameSync(join(root, e), join(old, e)) }
-      else journal.note({ t: 'add', e })
+      if (!existsSync(join(root, e))) journal.note({ t: 'add', e })
+      else if (statIsDir(join(root, e))) {
+        // A folder can't be renamed over: there is a moment without it. For scripts/, the start files put it back.
+        journal.note({ t: 'move', e })
+        renameSync(join(root, e), join(old, e))
+      } else {
+        // A file is copied out (whole, under another name first), then the new one renamed over it: never missing.
+        journal.note({ t: 'move', e })
+        copyFileSync(join(root, e), join(old, `${e}.part`))
+        renameSync(join(old, `${e}.part`), join(old, e))
+      }
       renameSync(join(src, e), join(root, e))
       // The server compares the launcher's files with its start time (restart.ts): only a changed one asks for a reopen.
       touchChanged(join(root, e), join(old, e), now)

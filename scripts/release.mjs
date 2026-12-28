@@ -4,7 +4,7 @@
 // CREWDECK_RELEASES_API replaces https://api.github.com (only scripts/releaseUpdate.test.mjs sets it).
 
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 
 export const API = () => (process.env.CREWDECK_RELEASES_API || 'https://api.github.com').replace(/\/+$/, '')
@@ -21,6 +21,9 @@ export function newer(a, b) {
   for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]
   return false
 }
+
+/** Windows' own tar (bsdtar, reads and writes zip): Git's GNU tar may come first on the PATH, and it can't read a zip. */
+export const tarExe = () => process.platform === 'win32' ? `${process.env.SystemRoot || 'C:\\Windows'}\\System32\\tar.exe` : 'tar'
 
 /** The archive scripts/bundle.mjs makes for one system. */
 export const archiveName = (version, os, arch) => `crewdeck-${version}-${os}-${arch}.${os === 'win' ? 'zip' : 'tar.gz'}`
@@ -63,12 +66,18 @@ export function nodePaths(win) {
   return { file, old: at('old'), next: at('new'), bad: at('bad') }
 }
 
-/** A journal of one swap. Each step is written down before it is taken. */
+/** A journal of one swap. Each step is written down before it is taken. It is written beside the journal, then renamed
+ *  over it: a crash while writing leaves the last whole journal, never an empty or half-written one. */
 export function swapJournal(root, win) {
   const steps = []
   const file = join(root, UPDATE_OLD, 'journal.json')
   return {
-    note(step) { steps.push(step); writeFileSync(file, JSON.stringify({ win, steps })) },
+    note(step) {
+      steps.push(step)
+      const fd = openSync(`${file}.new`, 'w')
+      try { writeSync(fd, JSON.stringify({ win, steps })); fsyncSync(fd) } finally { closeSync(fd) }
+      renameSync(`${file}.new`, file)
+    },
     complete() { writeFileSync(join(root, UPDATE_OLD, 'complete'), '') },
   }
 }
@@ -78,14 +87,17 @@ export function swapJournal(root, win) {
 export function restoreRelease(root) {
   const old = join(root, UPDATE_OLD)
   let journal
-  try { journal = JSON.parse(readFileSync(join(old, 'journal.json'), 'utf8')) } catch { return { errors: [], hook: false } }
+  // Unreadable: what was changed is unknown, so it is an error (recoverCutUpdate then keeps .update-old), never "nothing to undo".
+  try { journal = JSON.parse(readFileSync(join(old, 'journal.json'), 'utf8')) } catch (e) { return { errors: [`journal.json could not be read: ${e.message}`], hook: false } }
+  if (!Array.isArray(journal?.steps)) return { errors: ['journal.json has no steps'], hook: false }
   const node = nodePaths(journal.win)
   const errors = []
   const at = p => join(root, p)
   for (const step of [...journal.steps].reverse()) {
     try {
       if (step.t === 'move' && existsSync(join(old, step.e))) {
-        rmSync(at(step.e), { recursive: true, force: true })
+        // A file is renamed over the new one, so it is never missing (start.cmd); a folder can't be, it goes first.
+        if (statSync(join(old, step.e)).isDirectory()) rmSync(at(step.e), { recursive: true, force: true })
         renameSync(join(old, step.e), at(step.e))
       } else if (step.t === 'add') rmSync(at(step.e), { recursive: true, force: true })
       else if (step.t === 'node') {
@@ -100,6 +112,28 @@ export function restoreRelease(root) {
     } catch (e) { errors.push(`${step.e ?? step.t}: ${e.message}`) }
   }
   return { errors, hook: journal.steps.some(s => s.t === 'hook') }
+}
+
+/** A build waiting in .output-next (Settings → Rebuild and restart, or a release bundle's update) takes .output's place.
+ *  Only while no server runs from .output. Returns whether it swapped. Called when the server restarts, and in a release
+ *  bundle at the launcher's start too: an update can finish without the restart (Crewdeck or the computer stopped), and
+ *  a crash between the two renames here leaves no .output, only .output-old and .output-next. */
+export function swapBuild(root) {
+  const next = join(root, '.output-next')
+  if (!existsSync(join(next, 'server', 'index.mjs'))) return false
+  const cur = join(root, '.output')
+  const old = join(root, '.output-old')
+  // No .output: a swap cut short, and .output-old is the only build there is until .output-next is in.
+  if (existsSync(cur)) rmSync(old, { recursive: true, force: true })
+  for (let i = 0; ; i++) {
+    try { if (existsSync(cur)) renameSync(cur, old); break } catch (err) {
+      if (i >= 20) throw err
+      spawnSync(process.execPath, ['-e', 'setTimeout(()=>{},250)']) // Windows may hold the old server's files a moment longer
+    }
+  }
+  try { renameSync(next, cur) } catch (err) { if (existsSync(old)) renameSync(old, cur); throw err }
+  rmSync(old, { recursive: true, force: true, maxRetries: 5 })
+  return true
 }
 
 /** At the launcher's start, in a release bundle: an update cut short (no `complete`) is undone, and the old version's
