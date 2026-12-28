@@ -27,9 +27,16 @@ jobs:
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
+        # Files only ever go onto a draft: a re-run (or the tag pushed again) must never replace what a published
+        # release's copies already checked and installed.
         run: |
-          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+          draft=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          if [ "$draft" = none ]; then
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "Crewdeck ${GITHUB_REF_NAME#v}" --generate-notes
+          elif [ "$draft" != true ]; then
+            echo "::error::$GITHUB_REF_NAME is already published; its files are never replaced. Release a new version instead."
+            exit 1
+          fi
 
   bundle:
     needs: draft
@@ -68,4 +75,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           shopt -s nullglob
+          # Checked again: it may have been published while this built.
+          test "$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true ||
+            { echo "::error::$GITHUB_REF_NAME is no longer a draft: nothing uploaded."; exit 1; }
           gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber dist/crewdeck-*.zip dist/crewdeck-*.zip.sha256 dist/crewdeck-*.tar.gz dist/crewdeck-*.tar.gz.sha256

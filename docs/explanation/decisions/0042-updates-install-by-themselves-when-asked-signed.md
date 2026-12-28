@@ -23,12 +23,13 @@ which catches a broken download but not a release someone else put there.
 
 Option 3. Settings → Data → **Install updates automatically** (`autoUpdate`, needs **Check for updates**). Every minute
 the server looks: a newer version known from the last check, no session in Thinking, Running tool, Waiting on subagent
-or Needs approval (a New Chat's turn shows the same way), nothing building. It then runs the same update as the button.
+or Needs approval (a New Chat's turn shows the same way; an approval only while it had an event in the last 2 hours,
+as nothing else ends one left behind), nothing building. It then runs the same update as the button.
 A busy day ends in an update at the next quiet minute, or at the next start. Each version is tried once by itself; one
 that failed waits for a click.
 
 Releases are signed with Ed25519 on the owner's own computer, never on GitHub: the release workflow only builds the
-bundles and leaves them on a draft (copies never see drafts); the owner runs `scripts/sign-release.mjs`, which checks
+bundles and leaves them on a draft (copies never see drafts; it stops rather than upload to a release already published); the owner runs `scripts/sign-release.mjs`, which checks
 that the tag is the commit they have checked out and that every archive came from the workflow and matches its
 checksum, shows what it will sign, writes `<archive>.sig`, and publishes the release. `scripts/release.mjs` lists the
 public keys. Node.js checks a signature with its own `crypto`, so no package and no tool to install. As soon as the list has a key, a bundle refuses an unsigned or

@@ -75,8 +75,12 @@ export function checkForUpdate(): Promise<AppUpdate> {
 // run (git pull, npm ci, build) with nobody looking; a stolen maintainer account would reach every such copy. One try per
 // version: a failed one waits for a click.
 let tried: string | null = null
-const BUSY = ['thinking', 'running_tool', 'waiting_subagent', 'needs_approval']
-export const quietNow = () => !useDb().prepare(`SELECT 1 FROM sessions WHERE status IN (${BUSY.map(() => '?').join(',')}) LIMIT 1`).get(...BUSY)
+// Needs approval has no timer that ends it (a session closed while it waited keeps it), so an approval counts only while
+// it is recent: one left two hours would otherwise hold every update back for good. The working statuses end by timer.
+const WORKING = ['thinking', 'running_tool', 'waiting_subagent']
+export const APPROVAL_HOLDS_MS = 2 * 3600_000
+export const quietNow = (now = Date.now()) => !useDb().prepare(`SELECT 1 FROM sessions
+  WHERE status IN (${WORKING.map(() => '?').join(',')}) OR (status = 'needs_approval' AND last_event_at > ?) LIMIT 1`).get(...WORKING, now - APPROVAL_HOLDS_MS)
 
 export function autoInstallUpdate() {
   if (!process.env.OBSERVER_LAUNCHER) return

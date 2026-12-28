@@ -530,6 +530,27 @@ check('Instructions for new chats: line ends, no NUL, a limit, text only', () =>
   })
 }
 
+{
+  const { quietNow, APPROVAL_HOLDS_MS } = globalThis
+  check('automatic update: a working session holds it back, an approval only while recent', () => {
+    const before = db.prepare('SELECT id, status FROM sessions').all()
+    try {
+      db.prepare("UPDATE sessions SET status = 'idle'").run()
+      const now = Date.now()
+      const id = before[0].id
+      assert.equal(quietNow(now), true)
+      db.prepare("UPDATE sessions SET status = 'needs_approval', last_event_at = ? WHERE id = ?").run(now, id)
+      assert.equal(quietNow(now), false, 'an approval just asked')
+      assert.equal(quietNow(now + APPROVAL_HOLDS_MS + 1), true, 'one left behind (session closed while it waited)')
+      db.prepare("UPDATE sessions SET status = 'thinking' WHERE id = ?").run(id)
+      assert.equal(quietNow(now + APPROVAL_HOLDS_MS + 1), false, 'working: its own timers end it')
+    } finally {
+      const put = db.prepare('UPDATE sessions SET status = ? WHERE id = ?')
+      for (const r of before) put.run(r.status, r.id)
+    }
+  })
+}
+
 db.close()
 rmSync(dataDir, { recursive: true, force: true })
 if (failed) { console.log(`reducer: ${failed} failed`); process.exit(1) }
