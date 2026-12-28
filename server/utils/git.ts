@@ -104,7 +104,7 @@ function relPath(v: unknown): string {
 // results between two commits (they never change) are kept for repeat clicks.
 const tops = new Map<string, string>()
 async function toplevel(root: string): Promise<string | null> {
-  const key = root.toLowerCase()
+  const key = folderKey(root) // case kept on Linux: ~/App and ~/app are two repositories there
   const hit = tops.get(key)
   if (hit && existsSync(hit)) return hit
   const top = (await git(root, ['rev-parse', '--show-toplevel']).catch(() => '')).trim() || null

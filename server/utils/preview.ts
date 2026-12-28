@@ -10,11 +10,11 @@ import { realpathSync, statSync } from 'node:fs'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 
 const tokens = new Map<string, string>() // token → folder
-const byRoot = new Map<string, string>() // lowercased folder → token
+const byRoot = new Map<string, string>() // folderKey(folder) → token (case kept on Linux, where ~/App and ~/app differ)
 const MAX = 500
 
 function tokenFor(root: string): string {
-  const key = root.toLowerCase()
+  const key = folderKey(root)
   const have = byRoot.get(key)
   if (have) return have
   const t = randomBytes(16).toString('hex')
@@ -23,7 +23,7 @@ function tokenFor(root: string): string {
   if (tokens.size > MAX) {
     const [old, oldRoot] = tokens.entries().next().value as [string, string]
     tokens.delete(old)
-    byRoot.delete(oldRoot.toLowerCase())
+    byRoot.delete(folderKey(oldRoot))
   }
   return t
 }
@@ -45,7 +45,8 @@ export function previewFile(token: string, rest: string): string | null {
   const root = tokens.get(token)
   if (!root || rest.includes('\0')) return null
   const file = resolve(root, rest)
-  if (file !== root && !file.toLowerCase().startsWith(root.toLowerCase().replace(/[\\/]*$/, sep))) return null
+  // Case ignored only where the file system ignores it: on Linux /x/App's token must not reach /x/app.
+  if (file !== root && !folderKey(file).startsWith(folderKey(root).replace(/[\\/]*$/, sep))) return null
   if (linksToNetwork(file)) return null
   // A link in the folder may lead out of it.
   try {

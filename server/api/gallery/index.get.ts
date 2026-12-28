@@ -25,7 +25,7 @@ export default defineEventHandler((event) => {
   const seen = new Set<string>()
   const items: GalleryItem[] = []
   for (const r of rows) {
-    const key = r.path.replace(/\\/g, '/').toLowerCase()
+    const key = folderKey(r.path.replace(/\\/g, '/'))
     if (seen.has(key)) continue
     seen.add(key)
     if (isBackgroundProject(r.projectId)) continue

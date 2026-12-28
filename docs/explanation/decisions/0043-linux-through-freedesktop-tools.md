@@ -28,6 +28,8 @@ writes `~/.local/share/applications/crewdeck.desktop` with the terminal's `PATH`
 
 - No tray icon: Linux desktops disagree on one (GNOME has none without an extension).
 - "Show in folder" opens the folder; there is no common way to select the file in it.
+- Folder names keep their case (`~/App` and `~/app` are two folders): project ids, and every cache, preview token and
+  "inside this folder" check keyed by a path, use `folderKey()` (lowercase on Windows and macOS only).
 - A missing program gives a message that names the package (xdg-utils, libnotify, zenity), not a silent failure.
 - Not yet run on a Linux desktop: the terminals' arguments, the `.desktop` file, and whether closing the Chromium window
   ends Crewdeck under every packaging (a Snap or Flatpak browser may hand the window to another process).

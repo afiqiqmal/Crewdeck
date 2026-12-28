@@ -514,6 +514,20 @@ check('Instructions for new chats: line ends, no NUL, a limit, text only', () =>
     if (process.platform === 'linux') assert.notEqual(projectIdFor('/home/a/App'), projectIdFor('/home/a/app'))
     else assert.equal(projectIdFor('C:/Work/App'), projectIdFor('c:/work/app'))
   })
+  const { previewUrl, previewFile } = globalThis
+  check('previews: on Linux two folders that differ only in case get their own token, and one never reaches the other', () => {
+    const token = u => u.split('/')[2]
+    const base = mkdtempSync(join(tmpdir(), 'obs-case-'))
+    const [upper, lower] = [join(base, 'App'), join(base, 'app')]
+    if (process.platform === 'linux') {
+      for (const d of [upper, lower]) { mkdirSync(d); writeFileSync(join(d, 'a.html'), d) }
+      const [a, b] = [token(previewUrl(join(upper, 'a.html'))), token(previewUrl(join(lower, 'a.html')))]
+      assert.notEqual(a, b)
+      assert.equal(previewFile(b, 'a.html'), join(lower, 'a.html'))
+      assert.equal(previewFile(a, '../app/a.html'), null, 'outside its folder')
+    } else assert.equal(token(previewUrl(join(upper, 'a.html'))), token(previewUrl(join(base, 'APP', 'a.html'))))
+    rmSync(base, { recursive: true, force: true })
+  })
 }
 
 db.close()

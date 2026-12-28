@@ -1121,7 +1121,7 @@ export function probeClaude<T>(cwd: string, ms: number, partial: () => T, start:
 const probes = new Map<string, { at: number, list: Promise<CommandInfo[]> }>()
 export function probeCommands(cwdIn: unknown): Promise<CommandInfo[]> {
   const cwd = folderArg(cwdIn)
-  const key = cwd.toLowerCase()
+  const key = folderKey(cwd)
   const hit = probes.get(key)
   if (hit && Date.now() - hit.at < 10 * 60_000) return hit.list
   let cmds: CommandInfo[] = []
