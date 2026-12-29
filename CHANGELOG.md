@@ -2,6 +2,12 @@
 
 Changes you will notice, newest first. Settings → General → What's new shows this file.
 
+## 0.3.4 (29 December 2026)
+
+- **After this update, close Crewdeck and open it again.** Part of it runs in the launcher and in the hook. If you update with `git pull`, also run the install file once; the Update button does that for you.
+- **Safer on macOS.** A project's own `claude` file can no longer be started in place of Claude Code. Files you send with replies, and new backups, can be read only by you. Thanks to afiqiqmal.
+- **A link to a device or a pipe** in a project folder no longer stops Crewdeck. It is not opened. Thanks to afiqiqmal.
+
 ## 0.3.3 (29 December 2026)
 
 - **After a crash**, the next start of Crewdeck is a fresh one. Before, New Chats could fail with "fetch failed" until the old server was ended by hand, and on a Mac a window left open could stop the next start. Thanks to afiqiqmal and basyrun.
