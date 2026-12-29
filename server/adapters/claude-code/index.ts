@@ -176,11 +176,13 @@ export function automatedPrompt(prompt: string): string | null {
   return null
 }
 
+/** The text without our own note for a skill named mid-message (skillMentions below). */
+export const withoutSkillNote = (text: string) =>
+  text.replace(/\n*\(\/[\w:.-]+ above is the "[\w:.-]+" skill: call the Skill tool with skill "[\w:.-]+" for that part\.\)/g, '')
+
 /** Blocks the host adds to the prompt (e.g. the IDE's Claude in Chrome instructions), not typed by the user. */
 export function stripInjected(prompt: string): string {
-  return prompt.replace(/<(browser_instruction|system-reminder|ide_opened_file|ide_selection)\b[^>]*>[\s\S]*?<\/\1>/g, '')
-    // Our own note for a skill named mid-message (skillMentions below).
-    .replace(/\n*\(\/[\w:.-]+ above is the "[\w:.-]+" skill: call the Skill tool with skill "[\w:.-]+" for that part\.\)/g, '').trim()
+  return withoutSkillNote(prompt.replace(/<(browser_instruction|system-reminder|ide_opened_file|ide_selection)\b[^>]*>[\s\S]*?<\/\1>/g, '')).trim()
 }
 
 const LABEL = { image: 'Image', video: 'Video', audio: 'Audio', pdf: 'PDF', file: 'File' } as const

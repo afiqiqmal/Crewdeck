@@ -5,7 +5,7 @@ import type { Attachment } from '#shared/types'
 // browser's own controls, PDFs in the browser's reader, anything else as a download. Missing files say so.
 const props = defineProps<{ files: Attachment[], small?: boolean }>()
 
-const url = (f: Attachment) => f.url ?? `/api/files/${f.ref.split('/').map(encodeURIComponent).join('/')}`
+const url = attachmentUrl
 const ICON: Record<Attachment['kind'], string> = { image: 'i-lucide-image', video: 'i-lucide-video', audio: 'i-lucide-music', pdf: 'i-lucide-file-text', file: 'i-lucide-file' }
 const images = computed(() => props.files.filter(f => f.kind === 'image'))
 const others = computed(() => props.files.filter(f => f.kind !== 'image'))

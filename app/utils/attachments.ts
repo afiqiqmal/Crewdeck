@@ -11,6 +11,16 @@ export function mergeFiles(current: File[], list: ArrayLike<File>): { files: Fil
   }
 }
 
+export const attachmentUrl = (f: Attachment) => f.url ?? `/api/files/${f.ref.split('/').map(encodeURIComponent).join('/')}`
+
+/** Files of a message taken back, as if just picked: they show as drafts and are sent again with the message. */
+export async function fetchFiles(list: Attachment[]): Promise<File[]> {
+  return Promise.all(list.map(async (a) => {
+    const b = await $fetch<Blob>(attachmentUrl(a), { responseType: 'blob' })
+    return new File([b], a.name, { type: b.type })
+  }))
+}
+
 /** Uploads the files one by one; the refs go with the message. */
 export async function uploadFiles(files: File[]): Promise<string[]> {
   const refs: string[] = []

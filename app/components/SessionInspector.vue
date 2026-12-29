@@ -248,12 +248,13 @@ let pendingAt = 0
 // Messages a New Chat's Claude has not taken in yet: the server knows them, so they are here again after closing the
 // panel. One it has just taken stays until the reloaded conversation has it (at most 8 s, if it never comes).
 const taken = ref<(DeskQueued & { at: number })[]>([])
+const takenBack = new Set<string>() // by Edit or Delete: these are gone, not taken in by Claude
 const inChat = (q: DeskQueued) => detail.value?.chat?.some(e => e.kind === 'user' && e.ts >= q.ts - 2000 && e.text === q.text)
 const waiting = computed(() => s.value?.desk?.queued ?? [])
 const waitingShown = computed(() => [...taken.value.filter(q => now.value - q.at < 8000), ...waiting.value].filter(q => !inChat(q)))
 watch(waiting, (q, prev) => {
   if (q.some(m => m.ts >= pendingAt - 2000)) { pendingReply.value = null; pendingFiles.value = [] }
-  taken.value = [...taken.value.slice(-9), ...prev.filter(m => !q.some(n => n.key === m.key)).map(m => ({ ...m, at: Date.now() }))]
+  taken.value = [...taken.value.slice(-9), ...prev.filter(m => !takenBack.has(m.key) && !q.some(n => n.key === m.key)).map(m => ({ ...m, at: Date.now() }))]
 })
 let pinned = true
 function onChatScroll() {
@@ -335,7 +336,7 @@ watch([reply, replyBox], () => nextTick(() => {
 const files = ref<File[]>([])
 const pendingFiles = ref<string[]>([])
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
-function addFiles(list: FileList | null | undefined) {
+function addFiles(list: ArrayLike<File> | null | undefined) {
   if (!list?.length) return
   const merged = mergeFiles(files.value, list)
   replyError.value = merged.error
@@ -499,12 +500,28 @@ async function sendReply() {
 async function dismissBtw(id: string) {
   await $fetch(`/api/desk/${props.sessionId}/btw`, { method: 'DELETE', query: { btw: id } }).catch(() => {})
 }
-async function cancelReply() {
-  cancelled = s.value?.reply?.queued ?? null
+// Edit or Delete on a message Claude has not read yet: a New Chat's (`key`), or the queued reply of any other session.
+// Edit puts it back in the box, above what is typed there already.
+const takingBack = ref(false)
+async function takeBack(edit: boolean, key?: string) {
+  if (takingBack.value) return
+  takingBack.value = true
+  replyError.value = null
+  if (key) takenBack.add(key)
+  else cancelled = s.value?.reply?.queued ?? null
   try {
-    await $fetch(`/api/sessions/${props.sessionId}/reply`, { method: 'DELETE' })
+    const was = await $fetch<{ text: string, attachments: Attachment[] }>(key ? `/api/desk/${props.sessionId}/queued` : `/api/sessions/${props.sessionId}/reply`, { method: 'DELETE', query: { key } })
+    if (!edit) return
+    const text = was.attachments.length && /^See the attached files?\.$/.test(was.text) ? '' : was.text
+    reply.value = [text, reply.value].filter(t => t.trim()).join('\n\n')
+    if (reply.value) localStorage.setItem(draftKey, reply.value) // also when the panel was closed meanwhile
+    replyBox.value?.focus()
+    if (was.attachments.length) addFiles(await fetchFiles(was.attachments))
   } catch (e: any) {
+    if (key) takenBack.delete(key)
     replyError.value = errorText(e, tr('Could not cancel'))
+  } finally {
+    takingBack.value = false
   }
 }
 // "/" at the start of the reply lists commands and skills. A New Chat lists everything its Claude Code offers and
@@ -775,14 +792,15 @@ const kindIcon = (k: string) => ({
             <!-- Sent but not yet delivered to Claude: the bubble greyed; it turns normal once it is in the conversation. -->
             <div v-if="s.reply?.queued && s.reply.mode === 'now'" class="flex flex-col gap-1">
               <ChatLine :entry="{ kind: 'user', key: 'queued', ts: now, text: s.reply.queued, via: 'observer', attachments: s.reply.files ?? [] }" class="opacity-50" />
-              <span class="text-[11px] text-dimmed" :class="bubbles ? 'text-right' : 'pl-5'">{{ tr('Sending…') }}<button type="button" class="ml-2 underline hover:text-highlighted" @click="cancelReply">{{ tr('Cancel') }}</button></span>
+              <span class="text-[11px] text-dimmed" :class="bubbles ? 'text-right' : 'pl-5'">{{ tr('Sending…') }}<button type="button" class="ml-2 underline hover:text-highlighted" @click="takeBack(false)">{{ tr('Cancel') }}</button></span>
             </div>
             <div v-else-if="s.reply?.queued" :class="bubbles ? 'flex justify-end pl-10' : ''">
               <div class="rounded-lg border border-dashed obs-border px-3.5 py-2" :class="bubbles ? 'max-w-[85%]' : ''">
                 <div class="flex items-center gap-1.5 text-[11px] text-muted">
                   <UIcon name="i-lucide-clock" class="size-3.5" />
-                  <span>{{ s.reply.mode === 'now' ? tr('Sending…') : tr("Queued · sends when Claude's turn ends") }}</span>
-                  <button type="button" class="ml-2 underline hover:text-highlighted" @click="cancelReply">{{ tr('Cancel') }}</button>
+                  <span>{{ tr("Queued · sends when Claude's turn ends") }}</span>
+                  <button type="button" class="ml-2 underline hover:text-highlighted" :disabled="takingBack" @click="takeBack(true)">{{ tr('Edit') }}</button>
+                  <button type="button" class="ml-1 underline hover:text-highlighted" :disabled="takingBack" @click="takeBack(false)">{{ tr('Delete') }}</button>
                 </div>
                 <p class="mt-1 text-sm text-highlighted whitespace-pre-wrap">{{ s.reply.queued }}</p>
                 <AttachmentList v-if="s.reply.files?.length" :files="s.reply.files" class="mt-1.5" />
@@ -790,7 +808,10 @@ const kindIcon = (k: string) => ({
             </div>
             <div v-for="q in waitingShown" :key="q.key" class="flex flex-col gap-1">
               <ChatLine :entry="{ kind: 'user', key: q.key, ts: q.ts, text: q.text, via: 'observer', attachments: q.attachments }" class="opacity-50" />
-              <span class="text-[11px] text-dimmed" :class="bubbles ? 'text-right' : 'pl-5'">{{ q.waits ? tr('Waiting · Claude reads it after the current step') : tr('Sending…') }}</span>
+              <span class="text-[11px] text-dimmed" :class="bubbles ? 'text-right' : 'pl-5'">{{ q.waits ? tr('Waiting · Claude reads it after the current step') : tr('Sending…') }}<template v-if="q.waits && !('at' in q)">
+                <button type="button" class="ml-2 underline hover:text-highlighted" :disabled="takingBack" @click="takeBack(true, q.key)">{{ tr('Edit') }}</button>
+                <button type="button" class="ml-2 underline hover:text-highlighted" :disabled="takingBack" @click="takeBack(false, q.key)">{{ tr('Delete') }}</button>
+              </template></span>
             </div>
             <!-- Before the server confirms (also a reply added to a queue), or delivered but not yet in the reloaded conversation. -->
             <div v-if="pendingReply" class="flex flex-col gap-1">

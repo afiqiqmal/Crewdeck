@@ -86,6 +86,31 @@ async function queuedCheck(early) {
   console.log(`queued message (${early ? 'early' : 'late'}): the subagent finished and reported`)
 }
 
+// Edit and Delete on a waiting message: Claude never gets it, the one sent after it still arrives, and the text and
+// files come back as typed. One Claude has read can't be taken back.
+async function takeBackCheck() {
+  const del = (id, key) => fetch(`${base}/api/desk/${id}/queued?key=${key}`, { method: 'DELETE', headers: H })
+  const { ref } = await (await fetch(`${base}/api/attachments`, { method: 'POST', headers: { origin: base, 'x-file-name': 'note.txt', 'content-type': 'text/plain' }, body: 'hi' })).json()
+  const { id } = await post('/api/desk/start', { cwd: project, model: 'haiku', effort: 'low', mode: 'default', prompt: 'Use your shell tool (Bash or PowerShell) to run exactly, in the foreground: sleep 15 . Then say done.' })
+  const allow = async () => { const a = (await detail(id)).session.openApproval; if (a) await approve(a.id) }
+  await wait(async () => { await allow(); return (await detail(id)).session.status === 'running_tool' }, 60000, 'shell running')
+  const long = `Say BANANA. ${'x'.repeat(5000)}` // longer than the panel's copy of it
+  await post(`/api/desk/${id}/send`, { text: long, attachments: [ref] })
+  await post(`/api/desk/${id}/send`, { text: 'Say KIWI.' })
+  const q = await wait(async () => { const x = (await detail(id)).session.desk.queued; return x.length === 2 && x.every(m => m.waits) && x }, 10000, 'both wait')
+  const r = await del(id, q[0].key)
+  assert.equal(r.status, 200)
+  const was = await r.json()
+  assert.equal(was.text, long)
+  assert.deepEqual(was.attachments.map(a => a.ref), [ref])
+  assert.deepEqual((await detail(id)).session.desk.queued.map(m => m.text), ['Say KIWI.'])
+  assert.equal((await del(id, q[0].key)).status, 409, 'only once')
+  await wait(async () => { await allow(); const x = await detail(id); return x.session.status === 'your_turn' && x.chat.some(c => c.kind === 'assistant' && /KIWI/i.test(c.text)) }, 90000, 'the other message is answered')
+  assert.ok(!(await detail(id)).chat.some(c => /BANANA/i.test(c.text ?? '')), 'Claude never got the first one')
+  assert.equal((await del(id, q[1].key)).status, 409, 'read already')
+  console.log('waiting message taken back ok')
+}
+
 // Fork, on a chat of its own beside the others: a new chat that knows turn 1 but not turn 2; the first one keeps running.
 async function forkCheck() {
   const idle = (id, n) => wait(async () => { const x = await detail(id); return x.session?.status === 'your_turn' && x.messages.filter(m => m.role === 'assistant').length >= n && x }, 90000, `fork check, reply ${n}`)
@@ -119,6 +144,7 @@ try {
   const cardFailed = cardCheck().then(() => null, e => e)
   const lateFailed = queuedCheck(false).then(() => null, e => e)
   const earlyFailed = queuedCheck(true).then(() => null, e => e)
+  const takeBackFailed = takeBackCheck().then(() => null, e => e)
 
   const { id } = await post('/api/desk/start', { cwd: project, model: 'haiku', effort: 'low', mode: 'default', prompt: 'Use the Write tool to create desk.txt in the current folder containing the word desk. Then reply with one word.' })
   let d = await detail(id)
@@ -200,7 +226,7 @@ try {
   console.log('resume ok')
   await post(`/api/desk/${id}/close`)
   await wait(async () => (await detail(id)).session.status === 'ended', 20000, 'ended again')
-  const err = await forkFailed ?? await cardFailed ?? await lateFailed ?? await earlyFailed
+  const err = await forkFailed ?? await cardFailed ?? await lateFailed ?? await earlyFailed ?? await takeBackFailed
   if (err) throw err
   console.log('desk test: OK')
 } catch (err) {

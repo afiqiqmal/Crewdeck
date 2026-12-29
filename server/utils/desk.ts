@@ -11,6 +11,7 @@ import { isAbsolute, join, resolve } from 'node:path'
 import { afterBridgeState, remoteLink, type RemoteLink, type RemoteLost } from '#shared/remoteLink'
 import type { CommandInfo, ContextUsage, DeskBtw, DeskModel, DeskLive, DeskQueued, McpServerInfo } from '#shared/types'
 import { HostChild, hostChats, listenHost, usesHost, type HostChat } from './deskHost'
+import { withoutSkillNote } from '../adapters/claude-code'
 import { readTranscriptChat } from '../adapters/claude-code/chat'
 import { toLocalPath } from '../adapters/claude-code/transcript'
 
@@ -124,7 +125,7 @@ export function deskView(sessionId: string): DeskView | null {
 }
 // Worded and cut like the prompt hook stores it, so the panel sees when the same message is in the conversation.
 const queuedView = (d: Driven): DeskQueued[] => [...d.queued].map(([key, q]) => {
-  const { text, attachments } = splitSentFiles(q.text)
+  const { text, attachments } = splitSentFiles(withoutSkillNote(q.text))
   return { key, ts: q.ts, text: maskTrim(text, 4000) ?? '', attachments, waits: q.waits }
 })
 const textOf = (msg: any) => typeof msg?.message?.content === 'string' ? msg.message.content as string : ''
@@ -716,6 +717,18 @@ export function sendDesk(sessionId: string, textIn: string) {
     return
   }
   writeUser(resumeDesk(sessionId), msg)
+}
+
+/** Edit or Delete on a waiting message: Claude Code drops it from its queue, or says it has already taken it in (409).
+ *  Returns it as typed (not masked, not cut), for the message box. The chat host forgets it by the `cancelled` line. */
+export async function takeBackDesk(sessionId: string, key: string) {
+  const d = alive(sessionId)
+  const q = d.queued.get(key)
+  const r = q ? await ask(d, { subtype: 'cancel_async_message', message_uuid: key }) : null
+  if (!q || r?.cancelled !== true) throw createError({ statusCode: 409, statusMessage: 'Claude has already read this message' })
+  d.queued.delete(key)
+  publishSession(d.id)
+  return splitSentFiles(withoutSkillNote(q.text))
 }
 
 /** Called after the dashboard decided an approval: answer Claude if the request came from a Desk chat. */

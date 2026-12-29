@@ -6,6 +6,7 @@ Changes you will notice, newest first. Settings → General → What's new shows
 
 - **After this update, close Crewdeck and open it again.** Part of it runs in the launcher and in the hook. If you update with `git pull`, also run the install file once; the Update button does that for you.
 - **Safer on macOS.** A project's own `claude` file can no longer be started in place of Claude Code. Files you send with replies, and new backups, can be read only by you. Thanks to afiqiqmal.
+- **Edit or delete a message while it waits.** When Claude is busy, your waiting message has two buttons: Edit puts it back in the message box with its files, Delete removes it.
 - **A link to a device or a pipe** in a project folder no longer stops Crewdeck. It is not opened. Thanks to afiqiqmal.
 
 ## 0.3.3 (29 December 2026)

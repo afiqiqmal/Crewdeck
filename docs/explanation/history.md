@@ -124,6 +124,7 @@ kept the hook-driven board: [ADR 0015](decisions/0015-new-chat-drives-headless-c
 | 2026-12-29 | committed | **Crew themes: three fixes.** With three tabs open a good theme was said to have stopped the page twice: each page now has its own mark and holds a lock of that name, so only a page that is gone counts ([ADR 0039](decisions/0039-a-crew-theme-is-rebuilt-before-it-is-read.md)). Two theme folders of the same name no longer replace each other. A status whose only animation plays once stays in its last pose; it started again every few seconds. |
 | 2026-12-29 | committed | **Crew theme window:** each installed theme shows the day it was installed. Before, only the hover text of its badge had it. |
 | 2026-12-29 | committed | **Security check for macOS.** Fixed: a repository's own `bin/claude` could be started when the PATH has a relative folder; a link to `/dev/zero` or a pipe in a folder stopped the server; reply files and backups could be read by other accounts; the usage check trusted a folder in a shared temp folder. See [privacy and security](privacy-and-security.md#what-a-repository-or-a-text-cant-do). |
+| 2026-12-29 | committed | **Edit and Delete on a waiting message** (owner's request): Claude Code can take a queued message back (`cancel_async_message`), so a message sent while Claude works can be put back in the box or removed until Claude reads it. Queued replies of IDE and terminal sessions have the same two buttons in place of Cancel. |
 
 ## Verified, and not yet verified
 

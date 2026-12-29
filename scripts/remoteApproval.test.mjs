@@ -235,7 +235,9 @@ try {
 
     // Cancel a queued reply.
     assert((await replyTo(sid, 'never mind')).ok)
-    assert((await fetch(`${BASE}/api/sessions/${sid}/reply`, { method: 'DELETE', headers: { origin: BASE } })).ok)
+    const gone = await fetch(`${BASE}/api/sessions/${sid}/reply`, { method: 'DELETE', headers: { origin: BASE } })
+    assert(gone.ok)
+    assert.deepEqual(await gone.json(), { text: 'never mind', attachments: [] }, 'Edit gets the text back')
     assert.equal((await view(sid)).reply.queued, null)
     assert.equal((await fetch(`${BASE}/api/sessions/${sid}/reply`, { method: 'DELETE', headers: { origin: 'http://evil.example' } })).status, 403)
   }

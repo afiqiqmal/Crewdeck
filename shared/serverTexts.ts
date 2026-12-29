@@ -25,6 +25,7 @@ export const SERVER_TEXTS = [
   'Binary file: not shown as text',
   'Choose folder works on Windows and macOS only: type the path',
   'Claude Code did not answer in time',
+  'Claude has already read this message',
   'Claude Code did not return a session link',
   'Claude Code has no checkpoint for that message',
   'Claude Code was not found on this computer',
