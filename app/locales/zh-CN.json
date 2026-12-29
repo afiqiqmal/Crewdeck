@@ -610,6 +610,7 @@
   "Inspect session": "查看会话",
   "Install": "安装",
   "Installed": "已安装",
+  "Installed {date}": "安装于 {date}",
   "installed {time}": "安装于 {time}",
   "Instructions for new chats": "新聊天的指令",
   "Interrupted": "已中断",

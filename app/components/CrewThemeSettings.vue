@@ -70,6 +70,8 @@ async function addFolder() {
 function retry(id: string) { forgiveTheme(id); load().catch(fail) }
 /** The badge's hover text: which version this is, and since when it is here. */
 const versionTitle = (t: CrewTheme) => [t.commit ? tr('Commit {commit}', { commit: t.commit }) : tr('Made from the files of the folder'), tr('installed {time}', { time: formatDateTime(parseInt(t.version, 36)) })].join(', ')
+/** With the year: a theme can stay for long. The badge's hover text has the time. */
+const installedOn = (t: CrewTheme) => new Date(parseInt(t.version, 36)).toLocaleDateString(dateLocale(), { dateStyle: 'medium' })
 const again = (t: CrewTheme) => add(t.repo ? { repo: t.repo } : { folder: t.folder! }, t.id)
 const used = (id: string) => [data.value.current.captain === id && tr('Main agents'), data.value.current.bolt === id && tr('Subagents')].filter(Boolean).join(' + ')
 // Search over both grids, once there is something to search.
@@ -120,6 +122,7 @@ const cards = computed<(CrewTheme | null)[]>(() => [...(found(tr('Robot')) ? [nu
               </p>
               <p v-if="t.description" class="text-muted line-clamp-2" :title="t.description">{{ t.description }}</p>
               <p class="truncate text-dimmed">{{ tr('By {author}', { author: t.author }) }} · {{ t.licence }}</p>
+              <p class="truncate text-dimmed">{{ tr('Installed {date}', { date: installedOn(t) }) }}</p>
               <p class="truncate text-dimmed"><a v-if="t.repo" :href="`https://github.com/${t.repo}/tree/${t.commit}`" target="_blank" rel="noopener noreferrer" class="underline" :title="t.repo">{{ t.repo }}</a><span v-else class="font-mono" :title="t.folder ?? ''">{{ t.folder }}</span></p>
               <details v-if="t.warnings.length" class="text-dimmed"><summary class="cursor-pointer">{{ trn(t.warnings.length, '{n} note for the maker', '{n} notes for the maker') }}</summary><p v-for="w in t.warnings" :key="w">{{ w }}</p></details>
             </template>
