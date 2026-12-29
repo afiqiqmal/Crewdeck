@@ -206,6 +206,7 @@ async function fetchLimits(config) {
     })
     child.on('error', () => done(null))
     child.on('exit', () => done(null))
+    child.stdin.on('error', () => {}) // it ended before reading (EPIPE): 'exit' answers
     child.stdin.write(`${JSON.stringify({ type: 'control_request', request_id: 'observer-limits', request: { subtype: 'get_usage', skip_behaviors: true } })}\n`)
   })
   if (!usage) return
