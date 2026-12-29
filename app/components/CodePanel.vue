@@ -67,7 +67,7 @@ const shownPath = computed(() => {
   if (!file.value) return ''
   const p = norm(file.value.path)
   const r = root.value.replace(/\/+$/, '')
-  return r && p.toLowerCase().startsWith(`${r.toLowerCase()}/`) ? p.slice(r.length + 1) : p
+  return r && foldCase(p).startsWith(`${foldCase(r)}/`) ? p.slice(r.length + 1) : p
 })
 const fileName = computed(() => file.value?.path.split(/[\\/]/).pop() ?? '')
 
@@ -114,7 +114,7 @@ async function load(path: string, lines: { from: number | null, to: number | nul
     ignoreChange = true
     await ed.load(f.content, f.path.split(/[\\/]/).pop() ?? '')
     ignoreChange = false
-    const newFile = !file.value || norm(file.value.path).toLowerCase() !== norm(f.path).toLowerCase()
+    const newFile = !file.value || keyOf(file.value.path) !== keyOf(f.path)
     mdText.value = f.content
     if (keep?.code !== undefined && !lines.from) showCode.value = keep.code
     else if (newFile || lines.from) showCode.value = !!lines.from // asked for lines: show them in the code view
@@ -161,7 +161,7 @@ async function openTarget() {
     if (asked !== state.value.seq) return // another file was asked for meanwhile
     if (found) t = { ...t, path: found.path }
   }
-  const same = file.value && norm(file.value.path).toLowerCase() === norm(t.path).toLowerCase()
+  const same = file.value && keyOf(file.value.path) === keyOf(t.path)
   if (same) {
     if (t.from) showCode.value = true
     range.value = { from: t.from, to: t.to }
@@ -173,7 +173,7 @@ async function openTarget() {
   await openPath(t.path, { from: t.from, to: t.to })
 }
 function openFromTree(path: string) {
-  if (file.value && norm(file.value.path).toLowerCase() === norm(path).toLowerCase()) return
+  if (file.value && keyOf(file.value.path) === keyOf(path)) return
   openPath(path, { from: null, to: null })
 }
 
@@ -186,7 +186,7 @@ const DIFF_TAB = '\u0000changes'
 const MAX_TABS = 12
 const tabs = ref<Tab[]>([])
 const activeKey = ref<string | null>(null)
-const keyOf = (p: string) => norm(p).toLowerCase()
+const keyOf = (p: string) => foldCase(norm(p))
 const activeTab = () => tabs.value.find(t => t.key === activeKey.value)
 /** The open tab's state into its tab, before something else is shown. */
 function stash() {
@@ -266,7 +266,7 @@ const tabMenu = computed(() => {
   const at = t.diff?.abs ?? t.path
   const path = /^[a-z]:\//i.test(at) ? at.replace(/\//g, '\\') : at // as Windows writes it
   const base = norm(state.value.root).replace(/\/+$/, '') + '/'
-  const inside = base.length > 1 && norm(path).toLowerCase().startsWith(base.toLowerCase())
+  const inside = base.length > 1 && keyOf(path).startsWith(foldCase(base))
   const i = tabs.value.indexOf(t)
   const right = tabs.value.slice(i + 1)
   const others = tabs.value.filter(x => x !== t)
@@ -318,7 +318,7 @@ function tabLabel(t: Tab): { name: string, dir: string } {
 
 // Tabs by root folder: in memory (with unsaved text) and in localStorage (paths and positions, up to 30 folders).
 const TABS_KEY = 'obs-code-tabs'
-const tabRoot = computed(() => norm(state.value.root).replace(/\/+$/, '').toLowerCase())
+const tabRoot = computed(() => foldCase(norm(state.value.root).replace(/\/+$/, '')))
 const byRoot = new Map<string, { tabs: Tab[], active: string | null }>()
 function storedTabs(): Record<string, { tabs: { path: string, from: number | null, to: number | null, top: number }[], active: string | null, at: number }> {
   try { return JSON.parse(localStorage.getItem(TABS_KEY) || '{}') } catch { return {} }

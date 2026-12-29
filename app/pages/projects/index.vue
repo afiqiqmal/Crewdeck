@@ -53,7 +53,7 @@ async function addProject() {
   add.busy = true
   add.error = ''
   try {
-    const known = (data.value ?? []).find(p => p.path.toLowerCase() === path.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase())
+    const known = (data.value ?? []).find(p => folders.same(p.path, path))
     if (known) {
       if (add.title.trim()) await $fetch('/api/projects/rename', { method: 'POST', body: { id: known.id, name: add.title.trim() } })
     } else if (!(await folders.allow(path, [], add.title.trim() || null))) return

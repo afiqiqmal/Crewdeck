@@ -96,7 +96,7 @@ function replacedPart(match: string): string {
   if (!regex.value) return replaceText.value
   try { return matcher.value ? match.replace(matcher.value, replaceText.value) : replaceText.value } catch { return replaceText.value }
 }
-const absOf = (rel: string) => absolutePath(rel, props.root).toLowerCase()
+const absOf = (rel: string) => foldCase(absolutePath(rel, props.root))
 function askReplace(file?: string) {
   const r = result.value
   if (!r?.total || !r.opts) return

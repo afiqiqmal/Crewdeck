@@ -8,7 +8,8 @@ export function useFolderAccess() {
     const r = await $fetch<{ path: string | null }>('/api/folders/pick', { method: 'POST', body: { from } })
     return r.path
   }
-  const same = (a: string, b: string) => a.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase() === b.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+  const key = (p: string) => foldCase(p.replace(/\\/g, '/').replace(/\/+$/, ''))
+  const same = (a: string, b: string) => key(a) === key(b)
   /** True when `path` may be used: already a project, or the user allowed it now (then it is added as a project). */
   async function allow(path: string, known: { path: string }[], title: string | null = null): Promise<boolean> {
     if (known.some(p => same(p.path, path))) return true
@@ -16,5 +17,5 @@ export function useFolderAccess() {
     if (ok) await $fetch('/api/projects', { method: 'POST', body: { path, title } })
     return ok
   }
-  return { pick, allow, pending }
+  return { pick, allow, same, pending }
 }

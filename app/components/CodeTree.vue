@@ -8,7 +8,7 @@ interface Entry { name: string, dir: boolean }
 const children = ref(new Map<string, Entry[] | 'loading' | 'error'>())
 const expanded = ref(new Set<string>())
 const norm = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '')
-const key = (p: string) => norm(p).toLowerCase()
+const key = (p: string) => foldCase(norm(p))
 
 async function load(dir: string) {
   const k = key(dir)
@@ -61,7 +61,7 @@ watch(() => props.current, async (c) => {
   if (!c || !props.root) return
   const root = norm(props.root)
   const file = norm(c)
-  if (!file.toLowerCase().startsWith(`${root.toLowerCase()}/`)) return
+  if (!foldCase(file).startsWith(`${foldCase(root)}/`)) return
   const parts = file.slice(root.length + 1).split('/').slice(0, -1)
   let dir = root
   const next = new Set(expanded.value)

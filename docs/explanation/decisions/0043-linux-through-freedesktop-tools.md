@@ -29,7 +29,7 @@ writes `~/.local/share/applications/crewdeck.desktop` with the terminal's `PATH`
 - No tray icon: Linux desktops disagree on one (GNOME has none without an extension).
 - "Show in folder" opens the folder; there is no common way to select the file in it.
 - Folder names keep their case (`~/App` and `~/app` are two folders): project ids, and every cache, preview token and
-  "inside this folder" check keyed by a path, use `folderKey()` (lowercase on Windows and macOS only).
+  "inside this folder" check keyed by a path, use `folderKey()` (lowercase on Windows and macOS only); on the page `foldCase()`, which knows the system from the build.
 - A Snap browser (Ubuntu's Chromium) may not touch hidden folders in the home folder, so its window profile is in
   `~/snap/<name>/common/` (`snapProfile()` in `scripts/paths.mjs`). Not yet run on Ubuntu.
 - Started from the menu with no Chromium browser, Crewdeck runs in a terminal (the first of the server's terminal list,

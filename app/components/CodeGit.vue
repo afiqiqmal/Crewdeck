@@ -90,7 +90,7 @@ const STATUS: Record<string, { label: string, cls: string }> = {
   R: { label: 'R', cls: 'text-sky-600 dark:text-sky-400' },
   C: { label: 'C', cls: 'text-sky-600 dark:text-sky-400' }
 }
-const fullPath = (p: string) => log.value?.repo ? `${log.value.top}/${p}`.toLowerCase() : ''
+const fullPath = (p: string) => log.value?.repo ? foldCase(`${log.value.top}/${p}`) : ''
 const when = (ts: number) => new Date(ts).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' })
 </script>
 
@@ -130,10 +130,10 @@ const when = (ts: number) => new Date(ts).toLocaleDateString(dateLocale(), { day
           <li v-for="f in files ?? []" :key="f.path">
             <button
               type="button" class="w-full flex items-center gap-1.5 px-2 py-0.5 text-left"
-              :class="current?.toLowerCase() === fullPath(f.path) ? 'bg-[var(--obs-accent-soft)] text-highlighted' : 'hover:bg-elevated'"
+              :class="current && foldCase(current) === fullPath(f.path) ? 'bg-[var(--obs-accent-soft)] text-highlighted' : 'hover:bg-elevated'"
               :title="f.oldPath ? `${f.oldPath} → ${f.path}` : f.path" @click="openFile(f)"
             >
-              <UIcon v-if="busy && current?.toLowerCase() === fullPath(f.path)" name="i-lucide-loader" class="w-3 size-3 shrink-0 animate-spin text-muted" />
+              <UIcon v-if="busy && current && foldCase(current) === fullPath(f.path)" name="i-lucide-loader" class="w-3 size-3 shrink-0 animate-spin text-muted" />
               <span v-else class="w-3 shrink-0 font-mono font-semibold" :class="STATUS[f.status]?.cls">{{ STATUS[f.status]?.label ?? f.status }}</span>
               <span class="truncate">{{ f.path.split('/').pop() }}</span>
               <span class="min-w-0 truncate text-[11px] text-dimmed">{{ f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : '' }}</span>

@@ -27,6 +27,8 @@ export default defineNuxtConfig({
   // No other website may show Crewdeck in a frame. 'self', not 'none': the app frames its own previews. Not in
   // development; the page itself gets a fuller policy (server/plugins/pageCsp.ts).
   $production: { routeRules: { '/**': { headers: { 'content-security-policy': "frame-ancestors 'self'" } } } },
+  // For the page (app/utils/system.ts, foldCase): on Linux ~/App and ~/app are two folders. A build runs on the system it was made on.
+  vite: { define: { __PATH_CASE__: JSON.stringify(process.platform === 'linux') } },
   nitro: {
     // better-sqlite3 is a native module: keep it external so its binary is copied as-is.
     // The scripts the server imports (paths.mjs in linux.ts, release.mjs in update.ts) are bundled in: left external,

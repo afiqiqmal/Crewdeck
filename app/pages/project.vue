@@ -30,7 +30,7 @@ const { open } = useInspector()
 function relPath(file: string, root: string) {
   const f = file.replace(/\\/g, '/')
   const r = root.replace(/\\/g, '/').replace(/\/$/, '')
-  return f.toLowerCase().startsWith(`${r.toLowerCase()}/`) ? f.slice(r.length + 1) : f
+  return foldCase(f).startsWith(`${foldCase(r)}/`) ? f.slice(r.length + 1) : f
 }
 </script>
 
