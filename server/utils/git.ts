@@ -17,7 +17,7 @@ const SAFE = ['-c', 'core.quotepath=off', '-c', 'core.fsmonitor=false', '-c', 'c
 const ENV: NodeJS.ProcessEnv = { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' }
 
 const OUTSIDE = /^[\\/]{2}(?!wsl(?:\.localhost|\$)[\\/])/i // \\host\share, also with / or mixed; WSL is on this computer
-const textOf = (file: string) => { try { return readFileSync(file, 'utf8') } catch { return '' } }
+const textOf = (file: string) => { try { return readPlain(file).toString('utf8') } catch { return '' } }
 /** A config file with a path to another computer, or one that includes a file with such a path. A remote's address is only text here. */
 function configLeadsOutside(file: string, depth = 0): boolean {
   if (depth > 5) return true
@@ -201,7 +201,7 @@ async function fileDiff(top: string, e: { base: string, to: string | null }, pat
   // A new untracked file (only in "uncommitted"): all of it is added.
   if (!e.to && !tracked && !oldPath) {
     const abs = join(top, path)
-    if (!existsSync(abs) || statSync(abs).size > MAX_DIFF) throw createError({ statusCode: 413, statusMessage: 'File too large or gone' })
+    if (!statSync(abs, { throwIfNoEntry: false })?.isFile() || statSync(abs).size > MAX_DIFF) throw createError({ statusCode: 413, statusMessage: 'File too large or gone' })
     const lines = readFileSync(abs, 'utf8').replace(/\r\n/g, '\n').split('\n')
     if (lines.at(-1) === '') lines.pop()
     return { path, binary: false, text: lines.join('\n'), kinds: lines.map(() => 'add' as const) }

@@ -4,7 +4,7 @@
 // in its own temp folder)
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createJiti } from 'jiti'
@@ -81,6 +81,16 @@ await check('Claude Code is started by a full path; its environment has no Crewd
   Object.assign(process.env, { CLAUDE_BIN: '', PATH: `.${process.platform === 'win32' ? ';' : ':'}${work}`, APPDATA: work, OBSERVER_TOKEN: 't', OBSERVER_DASHBOARD_KEY: 'k', OBSERVER_DESK_HOST_TOKEN: 'h', OBSERVER_URL: 'u' })
   try {
     if (process.platform === 'win32') assert.match(claudeExe(), /^[a-z]:\\.*\\claude\.exe$/i)
+    else {
+      // "bin" counts from the folder Claude Code starts in: a repository's own bin/claude would run.
+      const real = join(work, 'path', 'claude')
+      mkdirSync(join(work, 'path', 'folder', 'claude'), { recursive: true })
+      writeFileSync(real, '#!/bin/sh\n', { mode: 0o755 })
+      process.env.PATH = `bin::${join(work, 'path', 'folder')}:${join(work, 'path')}`
+      assert.equal(claudeExe(), real)
+      chmodSync(real, 0o644) // not a program: the default install path, which then fails with ENOENT
+      assert.match(claudeExe(), /^\/.*\/\.local\/bin\/claude$/)
+    }
     const env = childEnv({ X: '1' })
     assert.deepEqual([env.OBSERVER_TOKEN, env.OBSERVER_DASHBOARD_KEY, env.OBSERVER_DESK_HOST_TOKEN, env.OBSERVER_URL, env.X], [undefined, undefined, undefined, 'u', '1'])
   } finally {
@@ -88,6 +98,60 @@ await check('Claude Code is started by a full path; its environment has no Crewd
     Object.assign(process.env, keep)
   }
 })
+
+if (process.platform !== 'win32') {
+  // /dev/null stands in for /dev/zero and pipes: reading one of those would hang this test if the check were gone.
+  await check('a link to a device in a repository is never read', async () => {
+    const dir = join(work, 'device')
+    mkdirSync(join(dir, '.claude'), { recursive: true })
+    for (const f of ['README.md', '.claude/settings.json']) symlinkSync('/dev/null', join(dir, f))
+    assert.throws(() => readCode(join(dir, 'README.md')), { statusCode: 415 })
+    assert.throws(() => writeCode(join(dir, 'README.md'), 'x', '', { force: true }), { statusCode: 415 })
+    assert.equal(codeStat(join(dir, 'README.md')), null)
+    assert.throws(() => readPlain(join(dir, '.claude/settings.json')))
+    for (const f of ['server/utils/claudeConfig.ts', 'server/api/code/search.get.ts']) assert.doesNotMatch(readFileSync(join(root, f), 'utf8'), /readFileSync/, f)
+    execFileSync('git', ['init', '-q', dir])
+    await assert.rejects(gitDiff(dir, 'worktree', 'worktree', 'README.md', null), { statusCode: 413 })
+  })
+
+  await check('what Crewdeck writes is for you only', async () => {
+    const mode = f => statSync(f).mode & 0o777
+    const home = join(work, 'home')
+    const repo = join(work, 'copy')
+    mkdirSync(join(home, '.the-observer'), { recursive: true, mode: 0o755 }) // from an earlier version
+    mkdirSync(join(repo, 'hooks'), { recursive: true })
+    for (const f of ['install.mjs', 'hook.mjs']) copyFileSync(join(root, 'hooks', f), join(repo, 'hooks', f))
+    execFileSync(process.execPath, [join(repo, 'hooks', 'install.mjs')], { env: { PATH: process.env.PATH, HOME: home }, stdio: 'ignore' })
+    assert.equal(mode(join(home, '.the-observer')), 0o700)
+    for (const f of [join(home, '.the-observer', 'config.json'), join(repo, '.env')]) assert.equal(mode(f), 0o600, f)
+
+    const folder = join(work, 'backups')
+    mkdirSync(folder)
+    saveSettings({ backupFolder: folder })
+    await backupNow()
+    const copies = readdirSync(folder)
+    assert.equal(copies.length, 1)
+    assert.equal(mode(join(folder, copies[0])), 0o600)
+    assert.match(readFileSync(join(folder, copies[0])).subarray(0, 15).toString(), /^SQLite format 3/)
+  })
+
+  await check("the usage check does not run in another account's folder", () => {
+    const tmp = join(work, 'tmp')
+    const bin = join(work, 'hookbin')
+    const cwd = join(tmp, 'the-observer-limits')
+    mkdirSync(bin)
+    mkdirSync(cwd, { recursive: true })
+    writeFileSync(join(bin, 'claude'), `#!/bin/sh\npwd > '${join(work, 'ran')}'\n`, { mode: 0o755 })
+    const run = () => execFileSync(process.execPath, [join(root, 'hooks', 'hook.mjs'), '--limits'], { env: { PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp }, stdio: 'ignore' })
+    chmodSync(cwd, 0o777) // others may put a .claude folder in it
+    run()
+    assert.ok(!existsSync(join(work, 'ran')))
+    rmSync(cwd, { recursive: true })
+    run()
+    assert.ok(existsSync(join(work, 'ran')))
+    assert.equal(statSync(cwd).mode & 0o777, 0o700)
+  })
+}
 
 if (process.platform === 'win32') {
   await check('paths to another computer are refused, WSL and local ones are not', () => {

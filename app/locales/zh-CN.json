@@ -140,6 +140,7 @@
   "5-min cache write": "5 分钟缓存写入",
   "50 or more new changes": "50 项或更多新更改",
   "A copy of the database: history, analytics and settings. If the computer is off at that time, the copy is made when Crewdeck runs again.": "数据库的副本：历史、分析和设置。如果那时电脑关机，会在 Crewdeck 下次运行时创建。",
+  "A device or pipe, not an ordinary file: not opened": "这是设备或管道，不是普通文件：未打开",
   "A folder Claude Code can work in. It is offered in New Chat.": "Claude Code 可以在其中工作的文件夹。新聊天中可以选择它。",
   "A fresh chat in the same folder; this one ends. The message goes back into the reply box.": "在同一文件夹中开始全新聊天；当前聊天结束。该消息会放回回复框。",
   "A new chat that keeps everything before this message; this one ends. The message goes back into the reply box.": "新聊天保留此消息之前的全部内容；当前聊天结束。该消息会放回回复框。",

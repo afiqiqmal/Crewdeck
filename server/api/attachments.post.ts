@@ -20,7 +20,8 @@ export default defineEventHandler(async (event) => {
   if (!body?.length) throw createError({ statusCode: 400, statusMessage: 'The file is empty' })
   if (body.length > MAX) throw createError({ statusCode: 413, statusMessage: 'Files can be up to 25 MB' })
   const folder = randomBytes(8).toString('hex')
-  mkdirSync(join(repliesDir(), folder), { recursive: true })
-  writeFileSync(join(repliesDir(), folder, name), body)
+  // For you only: on macOS other accounts can look into a home folder.
+  mkdirSync(join(repliesDir(), folder), { recursive: true, mode: 0o700 })
+  writeFileSync(join(repliesDir(), folder, name), body, { mode: 0o600 })
   return { ref: `replies/${folder}/${name}`, name, kind: attachmentKind(name) } satisfies Attachment
 })

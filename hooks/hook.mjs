@@ -10,14 +10,14 @@
 // `--gate` (PreToolUse, only when installed with --stop): synchronous, so a Stop pressed in the dashboard
 // can end the turn before the tool runs (`continue: false`), and a Pause can hand each agent an instruction to
 // wrap up (`additionalContext`, the tool still runs). Costs Node start-up time on every tool call.
-import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, lstatSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHmac, randomBytes, randomUUID } from 'node:crypto'
 
-const VERSION = 14
+const VERSION = 15
 const here = dirname(fileURLToPath(import.meta.url))
 
 function loadConfig() {
@@ -172,7 +172,15 @@ function startLimits(force) {
 // Claude Code's own `claude-limits-*` probes.
 async function fetchLimits(config) {
   const cwd = join(tmpdir(), 'the-observer-limits')
-  try { mkdirSync(cwd, { recursive: true }) } catch {}
+  try { mkdirSync(cwd, { recursive: true, mode: 0o700 }) } catch {}
+  // Where accounts share the temp folder (/tmp), another one could have made this one first, with its own .claude settings
+  // and hooks in it, and Claude Code would run them as you.
+  if (process.getuid) {
+    try {
+      const st = lstatSync(cwd)
+      if (!st.isDirectory() || st.uid !== process.getuid() || st.mode & 0o022) return
+    } catch { return }
+  }
   const usage = await new Promise(resolve => {
     // A fixed command line (no input in it); the shell finds claude.cmd on Windows.
     const child = spawn('claude -p --strict-mcp-config --input-format stream-json --output-format stream-json --verbose',

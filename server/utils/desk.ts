@@ -5,8 +5,8 @@
 // OBSERVER_DESK=1, so the hook reports it with source "Desk" and leaves its permission requests to this driver.
 import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { accessSync, constants, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import { afterBridgeState, remoteLink, type RemoteLink, type RemoteLost } from '#shared/remoteLink'
 import type { CommandInfo, ContextUsage, DeskBtw, DeskModel, DeskLive, DeskQueued, McpServerInfo } from '#shared/types'
@@ -201,11 +201,16 @@ const alive = (sessionId: string) => {
 }
 /** Where `claude` is. On Windows the npm `claude.cmd` shim only runs `claude.exe` beside it, so the .exe is found and
  *  started directly (no shell, no quoting); an npm update briefly removes the shim, the exe is looked up again on each
- *  start. `CLAUDE_BIN` overrides (tests). Always a full path on Windows, also when nothing is there (the start then fails
- *  with ENOENT and is retried): a bare `claude` through a shell would run a `claude.cmd` lying in the project folder. */
+ *  start. `CLAUDE_BIN` overrides (tests). Always a full path, also when nothing is there (the start then fails with ENOENT
+ *  and is retried): a bare `claude` would run one lying in the project folder, through cmd.exe on Windows, and on macOS and
+ *  Linux when the PATH has a relative folder (`./bin`, `node_modules/.bin`), which counts from the project folder. */
 export function claudeExe(): string {
   if (process.env.CLAUDE_BIN) return process.env.CLAUDE_BIN
-  if (process.platform !== 'win32') return 'claude'
+  if (process.platform !== 'win32') {
+    const runs = (f: string) => { try { accessSync(f, constants.X_OK); return statSync(f).isFile() } catch { return false } }
+    const own = join(homedir(), '.local', 'bin', 'claude')
+    return (process.env.PATH ?? '').split(':').filter(p => isAbsolute(p)).map(p => join(p, 'claude')).find(runs) ?? own
+  }
   const npmExe = (dir: string) => join(dir, 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe')
   const dirs = (process.env.PATH ?? '').split(';').map(p => p.replace(/^"|"$/g, '')).filter(p => isAbsolute(p))
   const native = join(homedir(), '.local', 'bin', 'claude.exe')
@@ -414,7 +419,7 @@ export function settingsMode(cwd: string): string {
   if (cwd && isAbsolute(cwd)) files.push(join(cwd, '.claude', 'settings.json'), join(cwd, '.claude', 'settings.local.json'))
   for (const [i, f] of files.entries()) {
     try {
-      const m = JSON.parse(readFileSync(f, 'utf8'))?.permissions?.defaultMode
+      const m = JSON.parse(readPlain(f).toString('utf8'))?.permissions?.defaultMode
       if (typeof m === 'string' && m && (i === 0 || m !== 'auto')) mode = m
     } catch {}
   }
@@ -1080,7 +1085,8 @@ type Send = (id: string, request: Record<string, unknown>) => void
  *  it never shows on the board. `start` sends the first requests; `onResponse` reads each answer and calls `finish` when
  *  it has what it needs. After `ms`, or if Claude Code exits, it resolves with `partial()`. */
 export function probeClaude<T>(cwd: string, ms: number, partial: () => T, start: (send: Send) => void, onResponse: (r: any, send: Send, finish: (v: T) => void) => void): Promise<T> {
-  const settings = join(tmpdir(), 'the-observer-probe-settings.json')
+  // Not in the temp folder: where accounts share it, another one could put its own settings (and hooks) there.
+  const settings = join(dataDir(), 'probe-settings.json')
   writeFileSync(settings, '{"disableAllHooks":true}')
   return new Promise<T>((resolve) => {
     const child = spawnClaude(['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--settings', settings, ...(chromeByDefault() ? ['--chrome'] : [])],

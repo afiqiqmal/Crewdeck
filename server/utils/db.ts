@@ -205,7 +205,7 @@ export function trimRawEvents(days: number) {
 export function useDb(): DB {
   if (db) return db
   const dir = dataDir()
-  mkdirSync(dir, { recursive: true })
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
   db = new Database(join(dir, 'observer.db'))
   db.pragma('journal_mode = WAL')
   db.pragma('synchronous = NORMAL')

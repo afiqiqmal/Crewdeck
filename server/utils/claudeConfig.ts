@@ -2,7 +2,7 @@
 // come from a probe (a short headless Claude Code start, no model call: `initialize` + `mcp_status`), plugins from
 // `claude plugin list --json`, hooks from the settings files. Nothing here changes Claude Code's configuration.
 import { execFile } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { ClaudeInventory, McpServerInfo } from '#shared/types'
@@ -73,7 +73,7 @@ function ownFiles(cwd: string): { skills: Map<string, string>, agents: Map<strin
   const skills = new Map<string, string>()
   const agents = new Map<string, string>()
   const nameOf = (file: string, fallback: string) => {
-    try { return /^---[\s\S]*?^name:\s*["']?([^"'\r\n]+?)["']?\s*$/m.exec(readFileSync(file, 'utf8').slice(0, 4000))?.[1] ?? fallback } catch { return fallback }
+    try { return /^---[\s\S]*?^name:\s*["']?([^"'\r\n]+?)["']?\s*$/m.exec(readPlain(file).toString('utf8').slice(0, 4000))?.[1] ?? fallback } catch { return fallback }
   }
   const walk = (dir: string, depth: number): string[] => {
     let out: string[] = []
@@ -109,7 +109,7 @@ function hooksIn(cwd: string): ClaudeInventory['hooks'] {
     if (seen.has(file.toLowerCase())) continue // the home folder's project file is the user file
     seen.add(file.toLowerCase())
     let hooks: any
-    try { hooks = JSON.parse(readFileSync(file, 'utf8'))?.hooks } catch { continue }
+    try { hooks = JSON.parse(readPlain(file).toString('utf8'))?.hooks } catch { continue }
     if (!hooks || typeof hooks !== 'object') continue
     for (const [event, groups] of Object.entries(hooks)) {
       for (const g of Array.isArray(groups) ? groups : []) {
@@ -132,7 +132,7 @@ function permissionsIn(cwd: string): ClaudeInventory['permissions'] {
     if (seen.has(file.toLowerCase())) continue
     seen.add(file.toLowerCase())
     let p: any
-    try { p = JSON.parse(readFileSync(file, 'utf8'))?.permissions } catch { continue }
+    try { p = JSON.parse(readPlain(file).toString('utf8'))?.permissions } catch { continue }
     if (!p || typeof p !== 'object') continue
     const f = file.replace(/\\/g, '/')
     for (const kind of ['allow', 'ask', 'deny'] as const) {

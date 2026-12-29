@@ -31,6 +31,8 @@ Option 2.
   in each PATH folder, the npm package's `bin\claude.exe` next to each PATH folder and in `%APPDATA%\npm`, and the
   native installer's `~\.local\bin\claude.exe`. A found `.exe` starts without a shell, so arguments need no quoting.
   The shell `claude` is the last try. `probeClaude()` uses the same lookup.
+  Since 2026-12-29 macOS and Linux get a full path too: the first `claude` that can run in an absolute PATH folder, else
+  `~/.local/bin/claude`. A bare name also looks in relative PATH folders (`./bin`), which count from the project folder.
 - Sometimes the process ends before printing its first line, with an error that means the program is missing or
   busy (`is not recognized`, `ENOENT`, `EBUSY`, `EPERM`, `EACCES`, `UNKNOWN`). Then the start is tried again after
   5, 15, 30, 60 and 120 s. The panel shows "Claude Code could not start (…). Updating? Retrying in N s…". Messages

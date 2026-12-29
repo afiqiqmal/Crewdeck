@@ -67,8 +67,8 @@ async function openIde(folder: string, source: string): Promise<string> {
 
 async function openTerminal(folder: string, resumeId?: string): Promise<string> {
   if (isMac) {
-    // The folder and id are arguments of the script, and AppleScript quotes the folder for the shell.
-    if (resumeId) await osascript(['on run argv', 'tell application "Terminal"', 'activate', 'do script "cd " & quoted form of (item 1 of argv) & " && claude --resume " & quoted form of (item 2 of argv)', 'end tell', 'end run'], [folder, resumeId], 60_000) // macOS may first ask to allow this
+    // The folder, the id and Claude Code's full path are arguments of the script, and AppleScript quotes them for the shell.
+    if (resumeId) await osascript(['on run argv', 'tell application "Terminal"', 'activate', 'do script "cd " & quoted form of (item 1 of argv) & " && " & quoted form of (item 3 of argv) & " --resume " & quoted form of (item 2 of argv)', 'end tell', 'end run'], [folder, resumeId, claudeExe()], 60_000) // macOS may first ask to allow this
     else await macOpen(['-a', 'Terminal', folder])
     return 'Terminal'
   }
