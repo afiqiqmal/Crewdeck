@@ -122,7 +122,7 @@ if (!existsSync(home) && existsSync(oldHome)) {
   }
 }
 Object.assign(env, { NODE_ENV: 'production', HOST: '127.0.0.1', NITRO_HOST: '127.0.0.1', NoDefaultCurrentDirectoryInExePath: '1', PORT: String(PORT), OBSERVER_DATA_DIR: dataDir || join(home, 'data') })
-mkdirSync(env.OBSERVER_DATA_DIR, { recursive: true })
+mkdirSync(env.OBSERVER_DATA_DIR, { recursive: true, mode: 0o700 })
 if (!/^[0-9a-f]{64}$/.test(readKey())) writeFileSync(keyFile(), randomBytes(32).toString('hex'), { mode: 0o600 })
 
 // Newest change in the app's source, to tell whether the build is out of date.

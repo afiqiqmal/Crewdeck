@@ -21,6 +21,7 @@ export const SERVER_TEXTS = [
   'Already sent',
   'An attached file was not found; attach it again',
   'Bad path',
+  'A device or pipe, not an ordinary file: not opened',
   'Binary file: not shown as text',
   'Choose folder works on Windows and macOS only: type the path',
   'Claude Code did not answer in time',

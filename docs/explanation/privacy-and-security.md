@@ -79,6 +79,11 @@ the browser" switches, so a DNS-rebinding page must not be able to turn them on.
 - Attachments are read on demand from their folders on the host, never copied into the database. `/api/files` accepts
   only `<root>/<folder>/<name>` and sends a sandbox CSP, so an attached SVG can't run script on the dashboard's origin.
 - The conversation view reads the transcript on demand and masks what it sends; it is never stored.
+- On macOS and Linux other accounts can often look into a home folder. `~/.the-observer`, the files sent with replies, a data folder
+  Crewdeck makes and every backup are for you only (0700 / 0600). Copies and folders made before 2026-12-29 keep their old
+  rights, except `~/.the-observer`, which the install file corrects.
+- Programs that start Claude Code outside a project do not trust a shared temp folder: the usage check runs only in a folder that is
+  yours and that nobody else can write to, and the settings of a probe are in the data folder.
 
 ## What a repository or a text can't do
 
@@ -91,7 +96,11 @@ Claude Code works in folders and with texts that others wrote. Looking at them i
   monitor, hooks, filters, text converters, signature checks and lazy fetches switched off ([git.ts](../../server/utils/git.ts)).
 - **Git and other computers.** A repository whose config, `.git` file or object list names a file on another computer is not
   opened by the Git view at all (`leadsOutside` in git.ts), because Windows would sign in there. Not covered: the same trick inside a submodule.
-- **A `claude.cmd` in the folder.** Claude Code is started by its full path, never by name through a shell.
+- **A `claude` or `claude.cmd` in the folder.** Claude Code is started by its full path, never by name: relative folders in the
+  PATH (`./bin`) are skipped, because they count from the project folder.
+- **A link to a device or a pipe.** What a folder brings (code panel, search, Git view, `.claude` settings, skills and agents) is
+  read only when it is an ordinary file (`readPlain()` in [code.ts](../../server/utils/code.ts)). Reading `/dev/zero` or a pipe would
+  stop the whole server.
 - **`auto` mode.** `permissions.defaultMode: "auto"` counts only in your own settings file, not in the folder's.
 - **Paths to other computers** (`\\server\share`, also behind a link) are not opened, because Windows would sign in there.
 - **Next-step buttons.** Their text is Claude's, so a leading `/` is taken off: a click never runs a command.

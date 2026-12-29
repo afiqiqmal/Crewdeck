@@ -84,6 +84,8 @@ command contains `.the-observer/hook.mjs`; re-running the installer replaces onl
 
 ## Files in `~/.the-observer/`
 
+The installer makes the folder readable for you only (0700).
+
 | File | Meaning |
 |---|---|
 | `spool.jsonl` | Events the hook could not deliver. Drained by the server every 60 s and at start. Stops growing at 50 MB. |

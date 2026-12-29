@@ -149,6 +149,8 @@ if (othersHook) {
 
 // 1. Hook script and its config
 mkdirSync(hookDir, { recursive: true })
+// For you only: it holds the files sent with replies, and on macOS other accounts can look into a home folder.
+try { chmodSync(hookDir, 0o700) } catch {}
 copyFileSync(join(repo, 'hooks', 'hook.mjs'), join(hookDir, 'hook.mjs'))
 const cfgPath = join(hookDir, 'config.json')
 let cfg = {}
@@ -157,7 +159,7 @@ try {
 } catch {}
 const token = cfg.token || randomBytes(24).toString('hex')
 const stop = process.argv.includes('--stop') ? true : process.argv.includes('--no-stop') ? false : cfg.stop === true
-writeFileSync(cfgPath, `${JSON.stringify({ url: `http://127.0.0.1:${port}/api/events`, token, stop }, null, 2)}\n`)
+writeFileSync(cfgPath, `${JSON.stringify({ url: `http://127.0.0.1:${port}/api/events`, token, stop }, null, 2)}\n`, { mode: 0o600 })
 
 // 2. .env: the server reads the token (and port) from it when it starts on this machine. Lines you added are kept.
 const header = '# Written by hooks/install.mjs. Read by the server at start-up.'
@@ -172,7 +174,7 @@ const env = [
   ...added,
   ''
 ].join('\n')
-writeFileSync(envPath, env)
+writeFileSync(envPath, env, { mode: 0o600 })
 // Both hold the token (macOS: for you only; on Windows your user folder already is).
 for (const f of [cfgPath, envPath]) try { chmodSync(f, 0o600) } catch {}
 

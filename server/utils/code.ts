@@ -43,6 +43,15 @@ export function codePath(input: unknown): string {
   return p
 }
 
+/** The bytes of an ordinary file up to `max`; throws for anything else. For files a repository brings: a link in it can lead
+ *  to /dev/zero (never ends) or a pipe (never starts), both 0 bytes to stat, and reading one stops the whole server. */
+export function readPlain(path: string, max = MAX_BYTES): Buffer {
+  const st = statSync(path)
+  if (!st.isFile() || st.size > max) throw new Error('Not an ordinary file, or too large')
+  return readFileSync(path)
+}
+const notPlain = () => createError({ statusCode: 415, statusMessage: 'A device or pipe, not an ordinary file: not opened' })
+
 const hashOf = (buf: Buffer) => createHash('sha1').update(buf).digest('hex')
 
 export interface CodeFile { path: string, content: string, hash: string, mtime: number, size: number, eol: 'lf' | 'crlf', bom: boolean }
@@ -51,6 +60,7 @@ export function readCode(path: string): CodeFile {
   let st
   try { st = statSync(path) } catch { throw createError({ statusCode: 404, statusMessage: 'File not found' }) }
   if (st.isDirectory()) throw createError({ statusCode: 400, statusMessage: 'That is a folder' })
+  if (!st.isFile()) throw notPlain()
   if (st.size > MAX_BYTES) throw createError({ statusCode: 413, statusMessage: `Too large to open here (${Math.round(st.size / 1048576)} MB; up to 5 MB)` })
   const buf = readFileSync(path)
   // A NUL byte early on: binary (images, archives…), not text.
@@ -66,7 +76,7 @@ export function readCode(path: string): CodeFile {
 export function codeStat(path: string): { mtime: number, size: number, hash: string } | null {
   try {
     const st = statSync(path)
-    if (st.isDirectory() || st.size > MAX_BYTES) return null
+    if (!st.isFile() || st.size > MAX_BYTES) return null
     return { mtime: st.mtimeMs, size: st.size, hash: hashOf(readFileSync(path)) }
   } catch {
     return null
@@ -82,7 +92,9 @@ export function writeCode(path: string, content: unknown, baseHash: unknown, opt
   const buf = Buffer.concat([opts.bom ? Buffer.from([0xEF, 0xBB, 0xBF]) : Buffer.alloc(0), Buffer.from(text, 'utf8')])
   if (buf.length > MAX_BYTES) throw createError({ statusCode: 413, statusMessage: 'Too large to save here (up to 5 MB)' })
   if (existsSync(path)) {
-    if (statSync(path).isDirectory()) throw createError({ statusCode: 400, statusMessage: 'That is a folder' })
+    const st = statSync(path)
+    if (st.isDirectory()) throw createError({ statusCode: 400, statusMessage: 'That is a folder' })
+    if (!st.isFile()) throw notPlain()
     const now = readFileSync(path)
     try { utf8.decode(now) } catch { throw createError({ statusCode: 415, statusMessage: 'Not saved: this file is not UTF-8, and saving it here would damage its special characters' }) }
     if (!opts.force && hashOf(now) !== baseHash) {

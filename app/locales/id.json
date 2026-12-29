@@ -140,6 +140,7 @@
   "5-min cache write": "Tulis cache 5 menit",
   "50 or more new changes": "50 perubahan baru atau lebih",
   "A copy of the database: history, analytics and settings. If the computer is off at that time, the copy is made when Crewdeck runs again.": "Salinan basis data: riwayat, analitik, dan setelan. Jika komputer mati pada waktu itu, salinan dibuat saat Crewdeck berjalan lagi.",
+  "A device or pipe, not an ordinary file: not opened": "Perangkat atau pipe, bukan file biasa: tidak dibuka",
   "A folder Claude Code can work in. It is offered in New Chat.": "Folder tempat Claude Code bisa bekerja. Ditawarkan di Obrolan Baru.",
   "A fresh chat in the same folder; this one ends. The message goes back into the reply box.": "Obrolan baru di folder yang sama; yang ini berakhir. Pesannya kembali ke kotak balasan.",
   "A new chat that keeps everything before this message; this one ends. The message goes back into the reply box.": "Obrolan baru yang menyimpan semua sebelum pesan ini; yang ini berakhir. Pesannya kembali ke kotak balasan.",

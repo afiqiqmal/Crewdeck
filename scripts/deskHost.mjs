@@ -70,8 +70,8 @@ for (const k of Object.keys(chatEnv)) if (/^OBSERVER_(TOKEN|DASHBOARD_KEY|DESK_H
 function start({ id, exe, args, cwd, env }) {
   if (typeof id !== 'string' || !/^[\w-]{1,80}$/.test(id)) throw Object.assign(new Error('Bad id'), { status: 400 })
   if (chats.get(id) && !chats.get(id).exited) throw Object.assign(new Error('This chat is already running'), { status: 409 })
-  // Only Claude Code, by its full path on Windows and never through a shell (cmd.exe would look in the project folder first).
-  const ok = typeof exe === 'string' && (process.platform === 'win32' ? /^[a-z]:[\\/].*[\\/]claude\.exe$/i : /(^|\/)claude$/).test(exe)
+  // Only Claude Code, by its full path and never through a shell (cmd.exe would look in the project folder first).
+  const ok = typeof exe === 'string' && (process.platform === 'win32' ? /^[a-z]:[\\/].*[\\/]claude\.exe$/i : /^\/(.*\/)?claude$/).test(exe)
   if (!ok || !Array.isArray(args) || args.some(a => typeof a !== 'string')) throw Object.assign(new Error('Only Claude Code can be started'), { status: 400 })
   const child = spawn(exe, args, { cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: { ...chatEnv, ...env } })
   const c = { id, child, pid: child.pid ?? null, cwd, started: false, exited: false, code: null, error: null, stderr: '', init: null, initId: null, initResponse: null, open: new Map(), rc: new Map(), link: null, queued: new Map(), endedAt: 0 }

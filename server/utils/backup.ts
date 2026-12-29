@@ -1,5 +1,5 @@
 // Copies of the database (Settings → Data → Backup). SQLite makes the copy itself, in small steps while Crewdeck goes on.
-import { existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { BackupState, ObserverSettings } from '#shared/types'
 
@@ -57,6 +57,7 @@ async function copy() {
     const part = join(folder, 'crewdeck-copying.tmp')
     try {
       rmSync(part, { force: true })
+      writeFileSync(part, '', { mode: 0o600, flag: 'wx' }) // for you only, from the first byte; SQLite fills it
       await useDb().backup(part)
       renameSync(part, join(folder, name))
     } catch (err) {

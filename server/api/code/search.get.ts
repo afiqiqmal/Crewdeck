@@ -1,7 +1,7 @@
 // Search in files (Ctrl+Shift+F in the code panel): `q` under `root`, as text or a regular expression (`regex=1`), with
 // `case=1` and `word=1`. In a git repository `git grep` (Perl-style regex like JavaScript's; ignored files left out); elsewhere each file under 1 MB is read
 // (binary ones skipped). Up to 2000 hits → `{ files: [{ path, hits: [{ line, col, text }] }], total, truncated }`.
-import { readFileSync, statSync } from 'node:fs'
+import { statSync } from 'node:fs'
 import { join } from 'node:path'
 import { gitGrep, type SearchHit, type SearchOpts } from '../../utils/git'
 
@@ -25,8 +25,7 @@ export default defineEventHandler(async (event) => {
     outer: for (const rel of walkFiles(root).files) {
       let buf: Buffer
       try {
-        if (statSync(join(root, rel)).size > 1024 * 1024) continue
-        buf = readFileSync(join(root, rel))
+        buf = readPlain(join(root, rel), 1024 * 1024)
       } catch { continue }
       if (buf.subarray(0, 8000).includes(0)) continue
       const lines = buf.toString('utf8').split(/\r?\n/)
