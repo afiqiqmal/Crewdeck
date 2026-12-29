@@ -74,7 +74,7 @@ Any program that exports binary glTF (`.glb`) works: Blender, or code with three
   wanted: a status you leave out borrows one.
 - Main agents: `thinking`, `running_tool`, `waiting_subagent`, `needs_approval`, `your_turn`, `failed`, `unresponsive`, `idle`,
   `ended`. Subagents: `thinking`, `planning`, `typing`, `hammering`, `searching`, `needs_approval`, `completed`, `failed`, `stopped`.
-- `once`: animations that play one time and stay in their last pose.
+- `once`: animations that play one time and stay in their last pose. If the status has more animations, the next one follows after a few seconds.
 - `style`: `"cartoon"` (the default: three flat tones and an ink outline, like the robots) or `"as made"` (your own materials).
 - `view`, and `helperView` for the helper: `{ "zoom": 1, "x": 0, "y": 0, "turn": 0 }` moves the character in its circle; `turn` is in degrees.
 
