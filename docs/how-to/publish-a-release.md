@@ -38,7 +38,8 @@ key; drop the old one in a later release.
 
 3. [.github/workflows/release.yml](../../.github/workflows/release.yml) runs: it checks that the tag matches
    `package.json`, makes a draft release, builds a bundle on Windows x64, macOS arm64, macOS x64 and Linux x64 (the
-   Windows job runs the tests first) and uploads each with its `.sha256`. It does not sign or publish: the release stays
+   Windows job runs the tests first), then a separate job uploads each with its `.sha256`. The build jobs can only read
+   the repository; only the upload job, which installs and runs nothing, can write. It does not sign or publish: the release stays
    a draft, which no copy sees. If the release is already published (a re-run, or the tag pushed again) it stops
    without uploading: a published version's files never change, so release a new version instead.
 4. When the workflow has finished, the owner signs and publishes it from a checkout of the tag, with the

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted; supersedes "installs them on a click" in [0033](0033-update-button-checks-by-itself-installs-on-a-click.md) for those who turn the setting on. Release key not yet made
 - **Date:** 2026-12-26
-- **Sources:** owner's request, conversation of 2026-12-26; review of PR #1 (2026-12-26: the key in CI); `server/utils/update.ts`, `scripts/release.mjs`, `scripts/sign-release.mjs`, `.github/workflows/release.yml`
+- **Sources:** owner's request, conversation of 2026-12-26; review of PR #1 (2026-12-26: the key in CI); review of PR #6 (2026-12-29: a write token in the build job); `server/utils/update.ts`, `scripts/release.mjs`, `scripts/sign-release.mjs`, `.github/workflows/release.yml`
 
 ## Context
 
@@ -43,7 +43,10 @@ computer; the code holds only the public key. A first version kept it as a repos
 workflow. Review found two holes in that: anyone with write access could push a tag and get a signed release, the case
 this decision is meant to rule out; and the key sat in the same job as `npm ci` and the build, so a bad package could
 read it or change a bundle before it was signed. With the key off GitHub, a tag push alone gives only a draft that
-nothing installs, and nothing in the build can reach the key.
+nothing installs, and nothing in the build can reach the key. A later review found the build job still held a token
+that could write to the repository (it uploaded the files itself), so a bad package could take it and change releases
+or push code. The build jobs now only read; they hand the files to a separate upload job, which installs no package and
+runs nothing it downloads.
 
 ## Consequences
 
