@@ -118,7 +118,7 @@ export async function findNamed(rootIn: unknown, refIn: unknown): Promise<string
   const file = (p: string) => { try { const f = codePath(p); return statSync(f).isFile() ? f : null } catch { return null } }
   const here = file(join(root, ref))
   if (here || ref.split('/').includes('..')) return here
-  const project = root.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+  const project = folderKey(root.replace(/\\/g, '/').replace(/\/+$/, ''))
   const written = (useDb().prepare(`SELECT f.path, MAX(f.ts) AS ts FROM files_changed f JOIN sessions s ON s.id = f.session_id
     WHERE s.project_id = ? GROUP BY f.path ORDER BY ts DESC LIMIT 2000`).all(project) as { path: string }[]).map(r => r.path.replace(/\\/g, '/'))
   const end = `/${ref.toLowerCase()}`
@@ -187,7 +187,7 @@ const listed = new Map<string, { at: number, files: string[], truncated: boolean
 /** Every file under `root`, relative to it. In a git repository: what git lists (ignored files left out, like VS Code);
  *  elsewhere a walk that skips .git, node_modules and build output. Up to WALK_MAX paths, cached 20 s per folder. */
 export async function projectFiles(root: string): Promise<{ files: string[], truncated: boolean }> {
-  const key = root.toLowerCase()
+  const key = folderKey(root)
   const hit = listed.get(key)
   if (hit && Date.now() - hit.at < 20_000) return { files: hit.files, truncated: hit.truncated }
   const fromGit = await gitListFiles(root)

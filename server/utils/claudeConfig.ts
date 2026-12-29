@@ -106,8 +106,8 @@ function hooksIn(cwd: string): ClaudeInventory['hooks'] {
   const out: ClaudeInventory['hooks'] = []
   const seen = new Set<string>()
   for (const [scope, file] of files) {
-    if (seen.has(file.toLowerCase())) continue // the home folder's project file is the user file
-    seen.add(file.toLowerCase())
+    if (seen.has(folderKey(file))) continue // the home folder's project file is the user file
+    seen.add(folderKey(file))
     let hooks: any
     try { hooks = JSON.parse(readPlain(file).toString('utf8'))?.hooks } catch { continue }
     if (!hooks || typeof hooks !== 'object') continue
@@ -129,8 +129,8 @@ function permissionsIn(cwd: string): ClaudeInventory['permissions'] {
   const out: ClaudeInventory['permissions'] = { rules: [], defaultMode: [], directories: [] }
   const seen = new Set<string>()
   for (const [scope, file] of files) {
-    if (seen.has(file.toLowerCase())) continue
-    seen.add(file.toLowerCase())
+    if (seen.has(folderKey(file))) continue
+    seen.add(folderKey(file))
     let p: any
     try { p = JSON.parse(readPlain(file).toString('utf8'))?.permissions } catch { continue }
     if (!p || typeof p !== 'object') continue
@@ -148,7 +148,7 @@ const cache = new Map<string, { at: number, value: Promise<ClaudeInventory> }>()
 /** Kept a minute per folder (a probe takes a few seconds); `fresh` reads again. */
 export function claudeInventory(cwdIn: unknown, fresh = false): Promise<ClaudeInventory> {
   const cwd = cwdIn ? folderArg(cwdIn) : homedir()
-  const key = cwd.toLowerCase()
+  const key = folderKey(cwd)
   const hit = cache.get(key)
   if (hit && !fresh && Date.now() - hit.at < 60_000) return hit.value
   const value = (async () => {

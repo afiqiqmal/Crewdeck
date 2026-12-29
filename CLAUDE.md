@@ -48,7 +48,7 @@ signals, real progress only, attention queue first, cards neutral): see
 
 | Topic | Decision |
 |---|---|
-| OS | Windows; macOS since 2026-12-24, written without a Mac; run on Apple silicon by contributors since 2026-12-26, parts still unconfirmed (ADR 0032) |
+| OS | Windows; macOS since 2026-12-24, written without a Mac; run on Apple silicon by contributors since 2026-12-26, parts still unconfirmed (ADR 0032); Linux since 2026-12-26, written without a Linux desktop and not yet run on one (ADR 0043) |
 | Delivery | One Nuxt 4 app (Nitro backend inside) running on the Windows host, browser UI (Docker dropped: the app starts `claude` itself). From a git clone, or a release bundle with its own Node.js (ADR 0041) |
 | Users | One user on their own device, nothing to type. The hook has a token, the dashboard a key: the launcher signs its window in (ADR 0034). |
 | Main use | One view across Claude Code sessions in many Antigravity workspaces |
@@ -141,7 +141,7 @@ server/
   utils/db.ts            schema (CREATE IF NOT EXISTS)   utils/mask.ts    secret masking
   utils/backup.ts        copies of the database (Settings → Data)
   utils/desk.ts          New Chat driver                 utils/deskHost.ts  client of the chat host
-  utils/mac.ts           macOS open/osascript (values only as arguments; `isMac`)
+  utils/mac.ts           macOS open/osascript (values only as arguments; `isMac`)   utils/linux.ts  xdg-open, notify-send, zenity/kdialog, terminal, IDE (`isLinux`)
   utils/                 alerts, open, code, git, preview, folders, files, claudeConfig, skillUsage, restart, update, …
   plugins/observer.ts    spool drain, open sessions (once), timers, usage sweep, retention, alert reminders
 shared/types.ts          types shared by server and app; crewTheme.ts = Crew theme format and check   crew-themes.json = the theme list
@@ -235,7 +235,7 @@ shapes; the reducer, store, API and UI work on NormalisedEvents. Keep payload-sp
   (a habit from the Docker days, when file-change events did not reach the container).
 - **Transcript paths are host paths** (`C:\Users\…\.claude\projects\…`). `toLocalPath()` normalises backslashes; it can
   still map `HOST_CLAUDE_DIR/projects` → `CLAUDE_PROJECTS_DIR` when both are set (not needed on the host).
-- **Project id = lowercased, forward-slash `cwd`** (Windows paths are case-insensitive). Project
+- **Project id = lowercased, forward-slash `cwd`** (Windows paths are case-insensitive; on Linux not lowercased, `folderKey()`). Any key or comparison by folder or file path (caches, preview tokens, "is it inside") goes through `folderKey()` too, never `.toLowerCase()`. Project
   pages use `?id=` because ids contain slashes and colons. Exception: Claude Desktop's Code tab with no folder picked
   works in a new `…/Claude-Data/<app>/scratch-workspaces/…/scratch-<date>-<id>` folder each time; all of them are one
   project "Claude Desktop (scratch)" (`projectRoot()` in reducer.ts; older rows moved at start by `groupScratchProjects()`,
