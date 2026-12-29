@@ -18,6 +18,12 @@
       "commit": "ca5c3db34696593eedf470b9aee1b83bafe14aa6",
       "licence": "MIT",
       "description": "A secret agent who never loses his cool, with an old gadget maker as subagent."
+    },
+    {
+      "repo": "afiqiqmal/crewdeck-theme-mushroom",
+      "commit": "bd6708771a45bcdeb9a775e537b071255b2650da",
+      "licence": "MIT",
+      "description": "A red mushroom with a loose hat, with small ones as subagents."
     }
   ]
 }
