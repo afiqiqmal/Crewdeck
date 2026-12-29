@@ -2,6 +2,12 @@
 
 Changes you will notice, newest first. Settings → General → What's new shows this file.
 
+## 0.3.5 (29 December 2026)
+
+- **After this update, close Crewdeck and open it again.** Part of it runs in the launcher.
+- **Linux desktops (new, not yet tried on a real one).** Install and start with the same files as on macOS, with an entry in the app menu, notifications and the folder dialog. Please open an issue with what you see. Thanks to basyrun.
+- **New Crew theme: Mushroom**, in the Crew theme window. Thanks to afiqiqmal.
+
 ## 0.3.4 (29 December 2026)
 
 - **After this update, close Crewdeck and open it again.** Part of it runs in the launcher and in the hook. If you update with `git pull`, also run the install file once; the Update button does that for you.
