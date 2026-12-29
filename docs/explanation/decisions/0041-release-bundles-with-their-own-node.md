@@ -40,7 +40,7 @@ The clone stays as it is, for contributors and for anyone who changes the code.
   archive, checks its SHA-256, swaps the files in (the build as `.output-next`, a running Node.js renamed to `node.old`)
   and puts the old ones back when a later step fails. Every change of the swap is written to a journal first, and a
   mark when all are done: a crash or power cut in between is undone from the journal at the next start (added after review). A second review closed three gaps: the journal is renamed into place whole, and one that can't be read keeps the old files; a file is renamed over its old one and the start files put back a `scripts/` folder caught between its two renames; a build left waiting by an update that finished without a restart is swapped in at the next start. The checksum comes from the same release as the archive: it
-  catches a broken download, not a forged release; a signature is the next step.
+  catches a broken download, not a forged release; a signature closes that: [0042](0042-updates-install-by-themselves-when-asked-signed.md).
 - On Windows a hook command must start with a path PowerShell and Git Bash both run: when the bundle's folder has a
   space, its short (8.3) name is written instead (not yet verified on a machine with short names turned off).
 - Every release is built four times (Windows x64, macOS arm64 and x64, Linux x64), each on its own system.

@@ -1,4 +1,6 @@
 // Crewdeck — live view of every Claude Code agent across your workspaces.
+import { fileURLToPath } from 'node:url'
+
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
   ssr: false,
@@ -27,7 +29,9 @@ export default defineNuxtConfig({
   $production: { routeRules: { '/**': { headers: { 'content-security-policy': "frame-ancestors 'self'" } } } },
   nitro: {
     // better-sqlite3 is a native module: keep it external so its binary is copied as-is.
-    externals: { external: ['better-sqlite3'] },
+    // The scripts the server imports (paths.mjs in linux.ts, release.mjs in update.ts) are bundled in: left external,
+    // `nuxt dev` imported them by a relative path counted from the wrong folder (/Users/scripts/…) and every route answered 500.
+    externals: { external: ['better-sqlite3'], inline: [fileURLToPath(new URL('./scripts/', import.meta.url))] },
     // "Rebuild and restart" builds beside the running app (it locks .output), into OBSERVER_BUILD_DIR; the launcher swaps it in.
     ...(process.env.OBSERVER_BUILD_DIR ? { output: { dir: process.env.OBSERVER_BUILD_DIR } } : {})
   }
