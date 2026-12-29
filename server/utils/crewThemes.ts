@@ -127,7 +127,9 @@ export async function installCrewTheme(body: { repo?: unknown, folder?: unknown 
       const dir = codePath(body.folder)
       if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) throw refuse('There is no such folder', [], 404)
       folder = dir
-      id = `folder--${basename(dir).toLowerCase().replace(/[^a-z0-9._-]+/g, '-').slice(0, 80) || 'theme'}`
+      // The same folder again replaces itself; another folder of the same name is another theme.
+      id = crewThemes().installed.find(t => t.folder === dir)?.id
+        ?? `folder--${basename(dir).toLowerCase().replace(/[^a-z0-9._-]+/g, '-').slice(0, 80) || 'theme'}-${createHash('sha256').update(dir).digest('hex').slice(0, 8)}`
       read = async (name) => {
         const file = codePath(join(dir, name))
         const st = statSync(file, { throwIfNoEntry: false })

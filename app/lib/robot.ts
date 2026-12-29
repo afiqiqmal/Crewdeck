@@ -583,8 +583,8 @@ function createStage() {
     const next = a.state !== state || !before?.next.length ? all.filter(m => m !== before?.move).sort(() => Math.random() - 0.5) : before.next
     const move = still ? all[0]! : next.pop() ?? all[0]!
     a.act = { move, next, from: before && a.since ? { move: before.move, t: now - a.since } : null }
-    // Whole rounds of the animation, at least six seconds.
-    a.until = now + (move.length ? Math.ceil(6 / move.length) * move.length : 6 + Math.random() * 3)
+    // Whole rounds of the animation, at least six seconds. The only one of its status that plays once: for good, in its last pose.
+    a.until = move.once && all.length === 1 ? Infinity : now + (move.length ? Math.ceil(6 / move.length) * move.length : 6 + Math.random() * 3)
   }
   function change(a: Actor, state: string, now: number) {
     if (a.puppet) changePuppet(a, a.puppet, state, now)
@@ -672,20 +672,23 @@ function createStage() {
     if (a.theme === theme) setTheme(a, null)
   }
   function setTheme(a: Actor, theme: CrewTheme | null) {
-    if (theme && !tryTheme(theme)) theme = null
     a.theme = theme
     a.puppet = a.act = a.from = null
     a.since = 0
     a.next = []
     a.dirty = true
     if (!theme) return
-    const key = `${theme.id} ${theme.version} ${a.kind}`
-    if (!puppets.has(key)) {
-      puppets.set(key, loadPuppet(theme, a.kind).then((p) => { p.root.visible = false; scene.add(p.root); return p }))
-    }
-    puppets.get(key)!.then((p) => {
-      if (a.theme === theme) { a.puppet = p; a.since = 0; a.dirty = true }
-    }, err => noTheme(a, theme!, err))
+    tryTheme(theme).then((may) => {
+      if (a.theme !== theme) return
+      if (!may) return setTheme(a, null)
+      const key = `${theme.id} ${theme.version} ${a.kind}`
+      if (!puppets.has(key)) {
+        puppets.set(key, loadPuppet(theme, a.kind).then((p) => { p.root.visible = false; scene.add(p.root); return p }))
+      }
+      return puppets.get(key)!.then((p) => {
+        if (a.theme === theme) { a.puppet = p; a.since = 0; a.dirty = true }
+      })
+    }).catch(err => noTheme(a, theme, err))
   }
 
   return {

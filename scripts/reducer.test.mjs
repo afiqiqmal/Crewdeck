@@ -5,7 +5,7 @@
 // and are checked by `replay.mjs --check` against a running server.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import Database from 'better-sqlite3'
@@ -533,6 +533,36 @@ check('retention deletes the hook data, not the event', () => {
     assert.deepEqual(found, { top: at('proj/top.md'), one: at('proj/src/deep/one.py'), deep: at('proj/src/deep/one.py'), two: null, auto: at('away/auto.py'), none: null, up: at('away/auto.py') })
     assert.deepEqual(cdFolders('cd src && ls; echo cd /no; cd ~/x'), [])
     if (process.platform === 'win32') assert.deepEqual(cdFolders("cd /c/Projects/a; x && cd 'D:\\b c\\'"), ['C:/Projects/a', 'D:/b c'])
+  })
+}
+
+// Crew themes from folders
+{
+  const { installCrewTheme, setCrewTheme } = await jiti.import(join(root, 'server/utils/crewThemes.ts'))
+  const json = Buffer.from(JSON.stringify({ asset: { version: '2.0' }, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }], meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }], buffers: [{ byteLength: 36 }], bufferViews: [{ buffer: 0, byteLength: 36 }], accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }] }).replace(/.*/, s => s.padEnd(Math.ceil(s.length / 4) * 4)))
+  const u32 = (...n) => Buffer.from(new Uint32Array(n).buffer)
+  const glb = Buffer.concat([u32(0x46546C67, 2, 28 + json.length + 36, json.length, 0x4E4F534A), json, u32(36, 0x004E4942), Buffer.alloc(36)])
+  const make = (path, name) => {
+    const dir = join(dataDir, 'themes', path)
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'captain.glb'), glb)
+    writeFileSync(join(dir, 'theme.json'), JSON.stringify({ format: 1, name, author: 'x', licence: 'MIT', captain: 'captain.glb' }))
+    return dir
+  }
+  const add = async (path, name) => installCrewTheme({ folder: make(path, name) })
+  const [first, second, cat, mushroom] = [await add('a/my-theme', 'First'), await add('b/my-theme', 'Second'), await add('猫', 'Cat'), await add('キノコ', 'Mushroom')]
+  const again = await add('a/my-theme', 'First, changed')
+  // One installed before the path was part of the id keeps its id, so it stays chosen.
+  const themes = join(dataDir, 'crew-themes')
+  renameSync(join(themes, second.id), join(themes, 'folder--my-theme'))
+  setCrewTheme({ captain: 'folder--my-theme' })
+  const old = await add('b/my-theme', 'Second, changed')
+  check('Crew themes: folders of the same name are kept apart, the same folder again replaces itself', () => {
+    assert.equal(new Set([first, second, cat, mushroom].map(r => r.id)).size, 4)
+    assert.equal(again.id, first.id)
+    assert.equal(old.id, 'folder--my-theme')
+    assert.equal(old.themes.current.captain, 'folder--my-theme')
+    assert.deepEqual(old.themes.installed.map(t => t.name).sort(), ['Cat', 'First, changed', 'Mushroom', 'Second, changed'])
   })
 }
 
