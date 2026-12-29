@@ -15,6 +15,7 @@ export const SERVER_TEXTS = [
   'Crewdeck: nothing waits for you',
   'Crewdeck: 1 chat needs you',
   'Crewdeck: {n} chats need you',
+  'Not saved: this file is not UTF-8, and saving it here would damage its special characters',
   'Open Crewdeck',
   'Quit Crewdeck (stops its chats)',
   'Already sent',

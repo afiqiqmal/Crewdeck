@@ -63,7 +63,7 @@ async function copy() {
       try { rmSync(part, { force: true }) } catch {}
       throw err
     }
-    const names = [...before.names.filter(n => existsSync(join(folder, n))), name]
+    const names = [...before.names.filter(n => n !== name && existsSync(join(folder, n))), name]
     while (names.length > backupKeep) {
       try { rmSync(join(folder, names[0]!), { force: true }) } catch { break } // in use: next time
       names.shift()

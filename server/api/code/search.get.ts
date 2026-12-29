@@ -19,13 +19,7 @@ export default defineEventHandler(async (event) => {
 
   let r = await gitGrep(root, query, o, MAX)
   if (!r) {
-    let re: RegExp
-    try {
-      const src = o.regex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      re = new RegExp(o.word ? `\\b(?:${src})\\b` : src, o.caseSensitive ? 'g' : 'gi')
-    } catch (e: any) {
-      throw createError({ statusCode: 400, statusMessage: `Not a valid regular expression: ${e.message}` })
-    }
+    const re = searchRegExp(query, o, 'g')
     const hits: SearchHit[] = []
     let truncated = false
     outer: for (const rel of walkFiles(root).files) {

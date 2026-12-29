@@ -819,6 +819,7 @@
   "Not replaced": "Tidak diganti",
   "Not saved": "Tidak disimpan",
   "Not saved: the file changed on disk since you opened it.": "Tidak disimpan: fail pada cakera telah berubah sejak anda membukanya.",
+  "Not saved: this file is not UTF-8, and saving it here would damage its special characters": "Tidak disimpan: fail ini bukan UTF-8, dan menyimpannya di sini akan merosakkan aksara khasnya",
   "Not sent": "Tidak dihantar",
   "not set": "belum ditetapkan",
   "Not set: any local program can post events": "Tidak ditetapkan: mana-mana program tempatan boleh menghantar peristiwa",

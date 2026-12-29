@@ -819,6 +819,7 @@
   "Not replaced": "未替换",
   "Not saved": "未保存",
   "Not saved: the file changed on disk since you opened it.": "未保存：自你打开后，磁盘上的文件已更改。",
+  "Not saved: this file is not UTF-8, and saving it here would damage its special characters": "未保存：此文件不是 UTF-8 编码，在这里保存会损坏其中的特殊字符",
   "Not sent": "未发送",
   "not set": "未设置",
   "Not set: any local program can post events": "未设置：任何本地程序都可以发送事件",
