@@ -230,6 +230,9 @@ await check('a repository that points at another computer is left alone', async 
     assert.equal(leadsOutside(repo), true, line)
     await assert.rejects(gitDiff(repo, 'worktree', 'worktree', 'a.txt'))
   }
+  // Too large to be read here, but git reads it: refused, not taken for an empty one.
+  writeFileSync(file, `${fine}${`#${'x'.repeat(99)}\n`.repeat(60_000)}[core]\n\texcludesFile = //host/x\n`)
+  assert.equal(leadsOutside(repo), true, 'a config over 5 MB')
   writeFileSync(file, fine)
   writeFileSync(join(repo, 'extra.cfg'), '[include]\n\tpath = //host/share/x\n')
   assert.equal(leadsOutside(join(repo)), true, 'through a file it includes')

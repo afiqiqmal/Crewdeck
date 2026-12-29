@@ -95,7 +95,8 @@ Claude Code works in folders and with texts that others wrote. Looking at them i
 - **Git.** A repository's config can name programs. The Git view, the search and the Gallery run `git` with the file
   monitor, hooks, filters, text converters, signature checks and lazy fetches switched off ([git.ts](../../server/utils/git.ts)).
 - **Git and other computers.** A repository whose config, `.git` file or object list names a file on another computer is not
-  opened by the Git view at all (`leadsOutside` in git.ts), because Windows would sign in there. Not covered: the same trick inside a submodule.
+  opened by the Git view at all (`leadsOutside` in git.ts), because Windows would sign in there. Nor is one whose
+  config can't be read here, such as one over 5 MB: git would still read it. Not covered: the same trick inside a submodule.
 - **A `claude` or `claude.cmd` in the folder.** Claude Code is started by its full path, never by name: relative folders in the
   PATH (`./bin`) are skipped, because they count from the project folder.
 - **A link to a device or a pipe.** What a folder brings (code panel, search, Git view, `.claude` settings, skills and agents) is

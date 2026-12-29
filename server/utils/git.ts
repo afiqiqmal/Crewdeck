@@ -17,7 +17,8 @@ const SAFE = ['-c', 'core.quotepath=off', '-c', 'core.fsmonitor=false', '-c', 'c
 const ENV: NodeJS.ProcessEnv = { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' }
 
 const OUTSIDE = /^[\\/]{2}(?!wsl(?:\.localhost|\$)[\\/])/i // \\host\share, also with / or mixed; WSL is on this computer
-const textOf = (file: string) => { try { return readPlain(file).toString('utf8') } catch { return '' } }
+/** '' when it is not there. Throws when it is but can't be read here (a device, too large): git may still read it. */
+const textOf = (file: string) => existsSync(file) ? readPlain(file).toString('utf8') : ''
 /** A config file with a path to another computer, or one that includes a file with such a path. A remote's address is only text here. */
 function configLeadsOutside(file: string, depth = 0): boolean {
   if (depth > 5) return true
@@ -29,8 +30,11 @@ function configLeadsOutside(file: string, depth = 0): boolean {
     return /^path$/i.test(key) && !value.startsWith('~') && configLeadsOutside(absolute(dirname(file), value), depth + 1)
   })
 }
-/** Would git open a file of another computer (Windows then signs in there) because the repository says so? */
+/** Would git open a file of another computer (Windows then signs in there) because the repository says so? Yes, too, when that can't be told. */
 export function leadsOutside(root: string): boolean {
+  try { return pointsOutside(root) } catch { return true }
+}
+function pointsOutside(root: string): boolean {
   let dir = absolute(root)
   while (!existsSync(join(dir, '.git'))) {
     if (dirname(dir) === dir) return false
