@@ -2,6 +2,16 @@
 
 Changes you will notice, newest first. Settings → General → What's new shows this file.
 
+## 0.3.3 (29 December 2026)
+
+- **After a crash**, the next start of Crewdeck is a fresh one. Before, New Chats could fail with "fetch failed" until the old server was ended by hand, and on a Mac a window left open could stop the next start. Thanks to afiqiqmal and basyrun.
+- **The code panel no longer damages files that are not UTF-8.** They still open, but saving them is refused. Thanks to afiqiqmal.
+- **Replace all with "whole word"** also works for words that start or end with a symbol, such as `$price`. Thanks to afiqiqmal.
+- **Crew themes: open tabs no longer count as crashes.** A good theme could be replaced by the Robot when several tabs opened at once. Thanks to afiqiqmal.
+- **Two theme folders with the same name** are both kept, and an animation that plays once stays in its last pose when it is the only one for its status. Thanks to afiqiqmal.
+- **The Crew theme window** shows the day each theme was installed.
+- **Two backups in the same second** no longer delete each other when only one copy is kept. Thanks to afiqiqmal.
+
 ## 0.3.2 (27 December 2026)
 
 - **Instructions for new chats** (Settings → General): your own text, given to Claude in every chat you start in Crewdeck. Chats you already have keep the text they started with.
